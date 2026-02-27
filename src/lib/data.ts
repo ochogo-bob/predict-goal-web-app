@@ -90,8 +90,8 @@ export const getMatches = async (): Promise<Match[]> => {
 
     const data = await response.json();
 
-    // The API returns an errors object if something goes wrong with the request.
-    if (data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0)) {
+    // The API returns an errors object and 0 results if something goes wrong.
+    if (data.errors && data.results === 0) {
       console.error('API-Football error:', data.errors);
       return mockMatches; // Return mock data on API error
     }
