@@ -16,6 +16,7 @@ service cloud.firestore {
       allow read: if isOwner(userId);
 
       // Rule for creating a new user document.
+      // This is triggered on first sign-up.
       allow create: if isOwner(userId)
                     // Ensure the email in the document matches the token
                     && request.resource.data.email == request.auth.token.email
@@ -23,18 +24,19 @@ service cloud.firestore {
                     && request.resource.data.totalPredictions == 0
                     && request.resource.data.correctPredictions == 0
                     && request.resource.data.accuracy == 0
+                    // Allow server timestamp for createdAt
+                    && request.resource.data.createdAt == request.time
                     // Ensure only the expected fields are present on creation.
-                    // The 'createdAt' field is sent as a sentinel and will be populated by the server.
                     && request.resource.data.keys().hasAll(['displayName', 'email', 'photoURL', 'createdAt', 'totalPredictions', 'correctPredictions', 'accuracy'])
                     && request.resource.data.size() == 7;
 
       // Rule for updating an existing user document.
-      // This allows updating displayName, email, and photoURL on subsequent logins, but not stats.
+      // This allows updating displayName, email, and photoURL on subsequent logins.
       allow update: if isOwner(userId)
-                    && !('createdAt' in request.resource.data)
                     && !('totalPredictions' in request.resource.data)
                     && !('correctPredictions' in request.resource.data)
-                    && !('accuracy' in request.resource.data);
+                    && !('accuracy' in request.resource.data)
+                    && !('createdAt' in request.resource.data);
       
       // Users cannot delete their own profile.
       allow delete: if false;
