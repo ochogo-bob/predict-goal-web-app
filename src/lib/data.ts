@@ -119,7 +119,7 @@ export const getMatches = async (): Promise<Match[]> => {
   try {
     const response = await fetch(`${API_URL}/fixtures?league=${PREMIER_LEAGUE_ID}&season=${CURRENT_SEASON}`, {
       headers: {
-        'x-rapidapi-key': API_KEY,
+        'x-apisports-key': API_KEY,
         'x-rapidapi-host': 'v3.football.api-sports.io'
       }
     });
