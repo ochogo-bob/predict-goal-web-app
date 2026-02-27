@@ -107,17 +107,22 @@ const transformMatches = (fixtures: any[]): Match[] => {
 // Fetches match data from the API-Football endpoint.
 export const getMatches = async (): Promise<Match[]> => {
   // Fallback to mock data if API key is not provided
-  if (!API_KEY || API_KEY === 'your_actual_api_key_here') {
+  if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
     console.warn("API-FOOTBALL key not found or is a placeholder. Falling back to mock data. Please add NEXT_PUBLIC_FOOTBALL_API_KEY to your .env file.");
     return Promise.resolve(mockMatches);
   }
 
   // Fetch data for the English Premier League for the current season.
+  // A football season (e.g., 2023-2024) is referred to by its starting year (2023).
+  // If the current month is before July (e.g. Jan-Jun), the season started last year.
   const PREMIER_LEAGUE_ID = 39;
-  const CURRENT_SEASON = new Date().getFullYear();
+  const now = new Date();
+  const currentMonth = now.getMonth(); // 0-indexed (January is 0)
+  const currentYear = now.getFullYear();
+  const season = currentMonth < 7 ? currentYear - 1 : currentYear;
 
   try {
-    const response = await fetch(`${API_URL}/fixtures?league=${PREMIER_LEAGUE_ID}&season=${CURRENT_SEASON}`, {
+    const response = await fetch(`${API_URL}/fixtures?league=${PREMIER_LEAGUE_ID}&season=${season}`, {
       headers: {
         'x-apisports-key': API_KEY,
         'x-rapidapi-host': 'v3.football.api-sports.io'
