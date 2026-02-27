@@ -1,7 +1,7 @@
 'use client'
 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
-import { ChartTooltipContent } from '@/components/ui/chart';
+import { ChartContainer, ChartTooltipContent } from '@/components/ui/chart';
 
 type ProbabilityChartProps = {
     homeWin: number;
@@ -34,27 +34,22 @@ export default function ProbabilityChart({ homeWin, draw, awayWin, homeTeamName,
             label: awayTeamName,
             color: "hsl(var(--accent))",
         }
-    }
+    } as const;
 
     return (
-        <ResponsiveContainer width="100%" height="100%">
-            <style>{`
-                :root {
-                    --color-home: ${chartConfig.home.color};
-                    --color-draw: ${chartConfig.draw.color};
-                    --color-away: ${chartConfig.away.color};
-                }
-            `}</style>
-            <BarChart data={data} margin={{ top: 20, right: 20, left: -10, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border) / 0.5)" />
-                <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}%`} />
-                <Tooltip
-                    cursor={{ fill: 'hsl(var(--secondary))' }}
-                    content={<ChartTooltipContent formatter={(value) => `${value}%`} />}
-                />
-                <Bar dataKey="probability" radius={[4, 4, 0, 0]} />
-            </BarChart>
-        </ResponsiveContainer>
+        <ChartContainer config={chartConfig} className="w-full h-full">
+            <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data} margin={{ top: 20, right: 20, left: -10, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border) / 0.5)" />
+                    <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}%`} />
+                    <Tooltip
+                        cursor={{ fill: 'hsl(var(--secondary))' }}
+                        content={<ChartTooltipContent formatter={(value) => `${value}%`} />}
+                    />
+                    <Bar dataKey="probability" radius={[4, 4, 0, 0]} />
+                </BarChart>
+            </ResponsiveContainer>
+        </ChartContainer>
     );
 }
