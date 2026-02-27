@@ -131,15 +131,15 @@ export const getMatches = async (): Promise<Match[]> => {
 
     const data = await response.json();
 
-    // Check for API-specific errors.
-    if (data.errors && Object.keys(data.errors).length > 0) {
-      console.error('API-Football error:', data.errors);
-      return mockMatches; // Return mock data on API error
-    }
+    // Check for API-specific errors. The API returns an empty errors object/array on some failures.
+    const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
     
-    if (data.results === 0) {
-        console.warn('API-Football returned 0 results. This may be due to an invalid API key or plan restrictions.');
-        return mockMatches;
+    if (hasErrors || data.results === 0) {
+      console.error('API-Football error or no results:', data.errors);
+      if(data.results === 0) {
+        console.warn('API-Football returned 0 results. This may be due to an invalid API key, plan restrictions, or no matches for the query.');
+      }
+      return mockMatches; // Return mock data on API error or if no matches are found
     }
 
     // Transform the complex API response into our simple Match type.
