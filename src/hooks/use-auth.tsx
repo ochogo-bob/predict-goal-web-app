@@ -13,10 +13,11 @@ import {
   signInWithEmailAndPassword,
   signOut,
   User,
+  getAuth,
 } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
 import { AppUser } from '@/lib/types';
 import { useRouter } from 'next/navigation';
+import { app } from '@/firebase';
 
 type AuthContextType = {
   user: AppUser | null;
@@ -32,6 +33,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  const auth = getAuth(app);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -40,7 +42,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [auth]);
 
   const logOut = async () => {
     await signOut(auth);
@@ -50,14 +52,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const value = {
     user,
     loading,
-    signUp: createUserWithEmailAndPassword,
-    signIn: signInWithEmailAndPassword,
+    signUp: (email, password) => createUserWithEmailAndPassword(auth, email, password),
+    signIn: (email, password) => signInWithEmailAndPassword(auth, email, password),
     logOut,
   };
 
   return (
     <AuthContext.Provider value={value}>
-      {!loading && children}
+      {children}
     </AuthContext.Provider>
   );
 };

@@ -50,9 +50,9 @@ export default function AuthForm({ mode }: AuthFormProps) {
     setIsLoading(true);
     try {
       if (mode === 'signup') {
-        await signUp(auth, values.email, values.password);
+        await signUp(values.email, values.password);
       } else {
-        await signIn(auth, values.email, values.password);
+        await signIn(values.email, values.password);
       }
       router.push('/dashboard');
     } catch (error) {
