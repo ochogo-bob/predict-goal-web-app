@@ -39,9 +39,18 @@ export default function PredictionList() {
         if (user && db) {
             const fetchPredictions = async () => {
                 setLoading(true);
-                const q = query(collection(db, "predictions"), where("userId", "==", user.uid), orderBy("createdAt", "desc"));
+                const q = query(collection(db, "predictions"), where("userId", "==", user.uid));
                 const querySnapshot = await getDocs(q);
                 const userPredictions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Prediction));
+
+                // Sort predictions by creation date on the client-side to avoid needing a composite index.
+                userPredictions.sort((a, b) => {
+                    if (a.createdAt && b.createdAt) {
+                        return b.createdAt.toMillis() - a.createdAt.toMillis();
+                    }
+                    return 0;
+                });
+
                 setPredictions(userPredictions);
                 setLoading(false);
             }
