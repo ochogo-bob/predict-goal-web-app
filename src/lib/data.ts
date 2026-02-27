@@ -66,38 +66,10 @@ const mapApiStatus = (apiStatus: string): Match['status'] => {
   return 'upcoming'; // Default to upcoming for other statuses
 };
 
-// Fetches match data from the API-Football endpoint.
-export const getMatches = async (): Promise<Match[]> => {
-  // Fallback to mock data if API key is not provided
-  if (!API_KEY || API_KEY === '<your-api-key-here>') {
-    console.warn("API-FOOTBALL key not found. Falling back to mock data. Please add NEXT_PUBLIC_FOOTBALL_API_KEY to your .env file.");
-    return Promise.resolve(mockMatches);
-  }
-
-  // Fetch data for the English Premier League for the current season.
-  const PREMIER_LEAGUE_ID = 39;
-  const CURRENT_SEASON = new Date().getFullYear();
-
-  try {
-    const response = await fetch(`${API_URL}/fixtures?league=${PREMIER_LEAGUE_ID}&season=${CURRENT_SEASON}`, {
-      headers: { 'x-apisports-key': API_KEY }
-    });
-
-    if (!response.ok) {
-      console.error("Failed to fetch matches from API-Football, status:", response.status);
-      return mockMatches; // Return mock data on failure
-    }
-
-    const data = await response.json();
-
-    // The API returns an errors object and 0 results if something goes wrong.
-    if (data.errors && data.results === 0) {
-      console.error('API-Football error:', data.errors);
-      return mockMatches; // Return mock data on API error
-    }
-
-    // Transform the complex API response into our simple Match type.
-    const transformedMatches: Match[] = data.response.map((fixture: any) => ({
+// Transforms the complex API response into our simple Match type.
+const transformMatches = (fixtures: any[]): Match[] => {
+    if (!fixtures) return [];
+    return fixtures.map((fixture: any) => ({
       id: String(fixture.fixture.id),
       homeTeam: {
         name: fixture.teams.home.name,
@@ -129,8 +101,50 @@ export const getMatches = async (): Promise<Match[]> => {
       headToHead: '',
       historicalData: '',
     }));
+};
 
-    return transformedMatches;
+
+// Fetches match data from the API-Football endpoint.
+export const getMatches = async (): Promise<Match[]> => {
+  // Fallback to mock data if API key is not provided
+  if (!API_KEY || API_KEY === 'your_actual_api_key_here') {
+    console.warn("API-FOOTBALL key not found or is a placeholder. Falling back to mock data. Please add NEXT_PUBLIC_FOOTBALL_API_KEY to your .env file.");
+    return Promise.resolve(mockMatches);
+  }
+
+  // Fetch data for the English Premier League for the current season.
+  const PREMIER_LEAGUE_ID = 39;
+  const CURRENT_SEASON = new Date().getFullYear();
+
+  try {
+    const response = await fetch(`${API_URL}/fixtures?league=${PREMIER_LEAGUE_ID}&season=${CURRENT_SEASON}`, {
+      headers: {
+        'x-rapidapi-key': API_KEY,
+        'x-rapidapi-host': 'v3.football.api-sports.io'
+      }
+    });
+
+    if (!response.ok) {
+      console.error("Failed to fetch matches from API-Football, status:", response.status, response.statusText);
+      return mockMatches; // Return mock data on HTTP error
+    }
+
+    const data = await response.json();
+
+    // Check for API-specific errors.
+    if (data.errors && Object.keys(data.errors).length > 0) {
+      console.error('API-Football error:', data.errors);
+      return mockMatches; // Return mock data on API error
+    }
+    
+    if (data.results === 0) {
+        console.warn('API-Football returned 0 results. This may be due to an invalid API key or plan restrictions.');
+        return mockMatches;
+    }
+
+    // Transform the complex API response into our simple Match type.
+    return transformMatches(data.response);
+
   } catch (error) {
     console.error("Error fetching or transforming match data:", error);
     return mockMatches; // Return mock data on any exception
