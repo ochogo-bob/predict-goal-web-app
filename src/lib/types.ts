@@ -1,0 +1,42 @@
+import type { User as FirebaseUser } from 'firebase/auth';
+
+export interface Team {
+  name: string;
+  logo: {
+    id: string;
+    url: string;
+    hint: string;
+  };
+}
+
+export interface Match {
+  id: string;
+  homeTeam: Team;
+  awayTeam: Team;
+  date: string; // ISO 8601 format
+  status: 'upcoming' | 'finished' | 'live';
+  result?: {
+    homeScore: number;
+    awayScore: number;
+  };
+  // Data for AI Insights
+  homeTeamForm: string; // e.g., "W-D-L-W-W"
+  awayTeamForm: string;
+  headToHead: string; // e.g., "5 wins for Home, 3 for Away, 2 Draws"
+  historicalData: string; // Other relevant stats
+}
+
+export interface Prediction {
+  id: string;
+  userId: string;
+  matchId: string;
+  predictedOutcome: 'HOME_WIN' | 'DRAW' | 'AWAY_WIN';
+  predictedScore?: {
+    home: number;
+    away: number;
+  };
+  createdAt: string; // ISO 8601 format
+  isCorrect?: boolean;
+}
+
+export type AppUser = FirebaseUser;

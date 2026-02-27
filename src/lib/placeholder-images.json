@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "man-utd-logo",
+      "description": "Manchester United Logo",
+      "imageUrl": "https://images.unsplash.com/photo-1599446740719-23f3414840ba?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxmb290YmFsbCUyMGxvZ298ZW58MHx8fHwxNzcyMTgzMzg1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "football logo"
+    },
+    {
+      "id": "man-city-logo",
+      "description": "Manchester City Logo",
+      "imageUrl": "https://images.unsplash.com/photo-1761325970487-05c2541653eb?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxmb290YmFsbCUyMGxvZ298ZW58MHx8fHwxNzcyMTgzMzg1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "football logo"
+    },
+    {
+      "id": "liverpool-logo",
+      "description": "Liverpool FC Logo",
+      "imageUrl": "https://images.unsplash.com/photo-1769952529152-88b736e04daf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8Zm9vdGJhbGwlMjBsb2dvfGVufDB8fHx8MTc3MjE4MzM4NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "football logo"
+    },
+    {
+      "id": "arsenal-logo",
+      "description": "Arsenal FC Logo",
+      "imageUrl": "https://images.unsplash.com/photo-1683142028215-8529d43701fc?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxmb290YmFsbCUyMGxvZ298ZW58MHx8fHwxNzcyMTgzMzg1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "football logo"
+    },
+    {
+      "id": "chelsea-logo",
+      "description": "Chelsea FC Logo",
+      "imageUrl": "https://images.unsplash.com/photo-1599446740719-23f3414840ba?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxmb290YmFsbCUyMGxvZ298ZW58MHx8fHwxNzcyMTgzMzg1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "football logo"
+    },
+    {
+      "id": "tottenham-logo",
+      "description": "Tottenham Hotspur Logo",
+      "imageUrl": "https://images.unsplash.com/photo-1769952529152-88b736e04daf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8Zm9vdGJhbGwlMjBsb2dvfGVufDB8fHx8MTc3MjE4MzM4NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "football logo"
+    }
+  ]
 }
