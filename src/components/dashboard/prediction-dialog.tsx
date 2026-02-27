@@ -26,6 +26,8 @@ import { Match } from '@/lib/types';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/use-auth';
+import { submitPrediction } from '@/lib/firebase-actions';
 
 const predictionSchema = z.object({
   outcome: z.enum(['HOME_WIN', 'DRAW', 'AWAY_WIN'], {
@@ -44,30 +46,39 @@ type PredictionDialogProps = {
 export default function PredictionDialog({ match, isOpen, onOpenChange }: PredictionDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const form = useForm<z.infer<typeof predictionSchema>>({
     resolver: zodResolver(predictionSchema),
   });
 
   async function onSubmit(values: z.infer<typeof predictionSchema>) {
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Not Logged In',
+        description: 'You need to be logged in to make a prediction.',
+      });
+      return;
+    }
     setIsLoading(true);
-    // Here you would typically save the prediction to Firestore
-    console.log({
-      matchId: match.id,
-      ...values,
-    });
-
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    
-    toast({
-      title: 'Prediction Submitted!',
-      description: `Your prediction for ${match.homeTeam.name} vs ${match.awayTeam.name} has been saved.`,
-    });
-
-    setIsLoading(false);
-    onOpenChange(false);
-    form.reset();
+    try {
+      await submitPrediction(user.uid, match, values);
+      toast({
+        title: 'Prediction Submitted!',
+        description: `Your prediction for ${match.homeTeam.name} vs ${match.awayTeam.name} has been saved.`,
+      });
+      onOpenChange(false);
+      form.reset();
+    } catch (error) {
+       toast({
+        variant: 'destructive',
+        title: 'Uh oh! Something went wrong.',
+        description: 'Could not submit your prediction. Please try again.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (

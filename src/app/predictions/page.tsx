@@ -1,7 +1,62 @@
+'use client';
 import PredictionList from '@/components/predictions/prediction-list';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAuth } from '@/hooks/use-auth';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db } from '@/firebase';
+import { useEffect, useState } from 'react';
+import { mockMatches } from '@/lib/data';
+import { Loader2 } from 'lucide-react';
+
 
 export default function PredictionsPage() {
+  const { user } = useAuth();
+  const [stats, setStats] = useState({ total: 0, correct: 0, accuracy: 0 });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (user) {
+      const fetchPredictionStats = async () => {
+        setLoading(true);
+        const q = query(collection(db, 'predictions'), where('userId', '==', user.uid));
+        const querySnapshot = await getDocs(q);
+        const predictions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        let correctPredictions = 0;
+        const finishedPredictions = predictions.filter(p => {
+            const match = mockMatches.find(m => m.id === p.matchId);
+            return match && match.status === 'finished';
+        });
+
+        finishedPredictions.forEach(p => {
+             const match = mockMatches.find(m => m.id === p.matchId);
+             if(!match || !match.result) return;
+
+             let outcome: string;
+             if (match.result.homeScore > match.result.awayScore) outcome = 'HOME_WIN';
+             else if (match.result.homeScore < match.result.awayScore) outcome = 'AWAY_WIN';
+             else outcome = 'DRAW';
+
+             if(p.predictedOutcome === outcome) {
+                 correctPredictions++;
+             }
+        });
+        
+        const totalFinished = finishedPredictions.length;
+        setStats({
+          total: predictions.length,
+          correct: correctPredictions,
+          accuracy: totalFinished > 0 ? (correctPredictions / totalFinished) * 100 : 0,
+        });
+        setLoading(false);
+      };
+      fetchPredictionStats();
+    } else {
+      setLoading(false);
+    }
+  }, [user]);
+
+
   return (
     <div className="container py-8">
       <div className="flex flex-col space-y-4 mb-8">
@@ -18,16 +73,16 @@ export default function PredictionsPage() {
                 <CardDescription>All time</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-4xl font-bold">24</p>
+                {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : <p className="text-4xl font-bold">{stats.total}</p>}
             </CardContent>
         </Card>
         <Card>
             <CardHeader>
                 <CardTitle>Correct Predictions</CardTitle>
-                <CardDescription>Outcomes & Scores</CardDescription>
+                <CardDescription>Finished matches</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-4xl font-bold">15</p>
+                 {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : <p className="text-4xl font-bold">{stats.correct}</p>}
             </CardContent>
         </Card>
         <Card>
@@ -36,7 +91,7 @@ export default function PredictionsPage() {
                 <CardDescription>Overall win rate</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-4xl font-bold">62.5%</p>
+                {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : <p className="text-4xl font-bold">{stats.accuracy.toFixed(1)}%</p>}
             </CardContent>
         </Card>
       </div>

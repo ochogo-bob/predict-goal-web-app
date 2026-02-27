@@ -12,17 +12,17 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
-  User,
   getAuth,
 } from 'firebase/auth';
 import { AppUser } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { app } from '@/firebase';
+import { createUserProfileDocument } from '@/lib/firebase-actions';
 
 type AuthContextType = {
   user: AppUser | null;
   loading: boolean;
-  signUp: typeof createUserWithEmailAndPassword;
+  signUp: (email, password) => Promise<any>;
   signIn: typeof signInWithEmailAndPassword;
   logOut: () => Promise<void>;
 };
@@ -44,6 +44,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, [auth]);
 
+  const signUp = async (email, password) => {
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    await createUserProfileDocument(userCredential.user);
+    return userCredential;
+  }
+
   const logOut = async () => {
     await signOut(auth);
     router.push('/');
@@ -52,7 +58,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const value = {
     user,
     loading,
-    signUp: (email, password) => createUserWithEmailAndPassword(auth, email, password),
+    signUp,
     signIn: (email, password) => signInWithEmailAndPassword(auth, email, password),
     logOut,
   };

@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Represents a user's public profile information.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        }
+      },
+      "required": ["email"]
+    },
+    "Prediction": {
+      "title": "Prediction",
+      "description": "A user's prediction for a football match.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "matchId": {
+          "type": "string"
+        },
+        "predictedOutcome": {
+          "type": "string",
+          "enum": ["HOME_WIN", "DRAW", "AWAY_WIN"]
+        },
+        "predictedScore": {
+          "type": "object",
+          "properties": {
+            "home": {
+              "type": "number"
+            },
+            "away": {
+              "type": "number"
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "match": {
+            "type": "object",
+            "properties": {
+                "homeTeamName": { "type": "string" },
+                "awayTeamName": { "type": "string" },
+                "date": { "type": "string" }
+            }
+        }
+      },
+      "required": ["userId", "matchId", "predictedOutcome", "createdAt", "match"]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password"
+    ]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Stores user profile information."
+    },
+    "/predictions": {
+      "schema": {
+        "$ref": "#/entities/Prediction"
+      },
+      "description": "Stores all predictions made by users."
+    }
+  }
+}
