@@ -12,6 +12,8 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
+  signInWithPopup,
+  GoogleAuthProvider,
 } from 'firebase/auth';
 import { AppUser } from '@/lib/types';
 import { useRouter } from 'next/navigation';
@@ -23,6 +25,7 @@ type AuthContextType = {
   loading: boolean;
   signUp: (email, password) => Promise<any>;
   signIn: (email, password) => Promise<any>;
+  signInWithGoogle: () => Promise<any>;
   logOut: () => Promise<void>;
 };
 
@@ -35,19 +38,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        await createUserProfileDocument(db, user);
+      }
       setUser(user);
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [auth]);
+  }, [auth, db]);
 
   const signUp = async (email, password) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    await createUserProfileDocument(db, userCredential.user);
+    // createUserProfileDocument is now called in onAuthStateChanged
     return userCredential;
   }
+
+  const signInWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    const userCredential = await signInWithPopup(auth, provider);
+    // createUserProfileDocument is now called in onAuthStateChanged
+    return userCredential;
+  };
 
   const logOut = async () => {
     await signOut(auth);
@@ -59,6 +72,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     loading,
     signUp,
     signIn: (email, password) => signInWithEmailAndPassword(auth, email, password),
+    signInWithGoogle,
     logOut,
   };
 
