@@ -8,15 +8,18 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if true;
-      allow create: if isSignedIn() 
+      allow create: if isSignedIn()
                     && request.auth.uid == userId
                     && request.resource.data.email == request.auth.token.email
-                    && request.resource.data.createdAt == request.time
                     && request.resource.data.totalPredictions == 0
                     && request.resource.data.correctPredictions == 0
-                    && request.resource.data.accuracy == 0;
+                    && request.resource.data.accuracy == 0
+                    // Ensure only expected fields are present on creation
+                    && request.resource.data.keys().hasAll(['displayName', 'email', 'photoURL', 'createdAt', 'totalPredictions', 'correctPredictions', 'accuracy'])
+                    && request.resource.data.size() == 7;
+
       allow update: if isSignedIn() && request.auth.uid == userId
-                    // Prevent user from updating their own stats
+                    // Prevent user from updating their own stats or creation date
                     && request.resource.data.totalPredictions == resource.data.totalPredictions
                     && request.resource.data.correctPredictions == resource.data.correctPredictions
                     && request.resource.data.accuracy == resource.data.accuracy
