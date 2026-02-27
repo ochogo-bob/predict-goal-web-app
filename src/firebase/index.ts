@@ -1,11 +1,6 @@
-import { getApp, getApps, initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
-import { firebaseConfig } from './config';
+// This file is intentionally left almost empty.
+// Its purpose is to be a single entry point for all Firebase-related functionality.
+// The actual implementation is in `provider.tsx`.
+// This helps to avoid circular dependencies and module-scope execution issues.
 
-// Initialize Firebase
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
-const db = getFirestore(app);
-
-export { app, auth, db };
+export { FirebaseProvider, useFirebase } from './provider';

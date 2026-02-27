@@ -1,15 +1,14 @@
-'use client';
 import {
   doc,
   setDoc,
   addDoc,
   collection,
   serverTimestamp,
+  type Firestore,
 } from 'firebase/firestore';
-import { db } from '@/firebase';
 import type { AppUser, Match } from '@/lib/types';
 
-export const createUserProfileDocument = async (user: AppUser) => {
+export const createUserProfileDocument = async (db: Firestore, user: AppUser) => {
   if (!user) return;
   const userRef = doc(db, 'users', user.uid);
   const { email, displayName, photoURL } = user;
@@ -17,18 +16,20 @@ export const createUserProfileDocument = async (user: AppUser) => {
     await setDoc(
       userRef,
       {
-        displayName,
+        displayName: displayName ?? email,
         email,
-        photoURL,
+        photoURL: photoURL ?? null,
       },
       { merge: true }
     );
   } catch (error) {
     console.error('Error creating user profile:', error);
+    // Do not re-throw, we don't want to block user creation if this fails
   }
 };
 
 export const submitPrediction = async (
+  db: Firestore,
   userId: string,
   match: Match,
   prediction: {

@@ -12,28 +12,27 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
-  getAuth,
 } from 'firebase/auth';
 import { AppUser } from '@/lib/types';
 import { useRouter } from 'next/navigation';
-import { app } from '@/firebase';
 import { createUserProfileDocument } from '@/lib/firebase-actions';
+import { useFirebase } from '@/firebase/provider';
 
 type AuthContextType = {
   user: AppUser | null;
   loading: boolean;
   signUp: (email, password) => Promise<any>;
-  signIn: typeof signInWithEmailAndPassword;
+  signIn: (email, password) => Promise<any>;
   logOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const { auth, db } = useFirebase();
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const auth = getAuth(app);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -46,7 +45,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signUp = async (email, password) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    await createUserProfileDocument(userCredential.user);
+    await createUserProfileDocument(db, userCredential.user);
     return userCredential;
   }
 

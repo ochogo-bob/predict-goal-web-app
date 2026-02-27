@@ -13,7 +13,7 @@ import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, orderBy, Timestamp } from 'firebase/firestore';
-import { db } from '@/firebase';
+import { useFirebase } from '@/firebase/provider';
 import { mockMatches } from '@/lib/data';
 
 interface Prediction {
@@ -31,11 +31,12 @@ interface Prediction {
 
 export default function PredictionList() {
     const { user } = useAuth();
+    const { db } = useFirebase();
     const [predictions, setPredictions] = useState<Prediction[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if (user) {
+        if (user && db) {
             const fetchPredictions = async () => {
                 setLoading(true);
                 const q = query(collection(db, "predictions"), where("userId", "==", user.uid), orderBy("createdAt", "desc"));
@@ -48,7 +49,7 @@ export default function PredictionList() {
         } else {
             setLoading(false);
         }
-    }, [user]);
+    }, [user, db]);
 
     const getPredictionStatus = (prediction: Prediction) => {
         const match = mockMatches.find(m => m.id === prediction.matchId);

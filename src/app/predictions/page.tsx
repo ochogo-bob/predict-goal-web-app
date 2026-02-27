@@ -3,7 +3,7 @@ import PredictionList from '@/components/predictions/prediction-list';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/hooks/use-auth';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '@/firebase';
+import { useFirebase } from '@/firebase/provider';
 import { useEffect, useState } from 'react';
 import { mockMatches } from '@/lib/data';
 import { Loader2 } from 'lucide-react';
@@ -11,11 +11,12 @@ import { Loader2 } from 'lucide-react';
 
 export default function PredictionsPage() {
   const { user } = useAuth();
+  const { db } = useFirebase();
   const [stats, setStats] = useState({ total: 0, correct: 0, accuracy: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user) {
+    if (user && db) {
       const fetchPredictionStats = async () => {
         setLoading(true);
         const q = query(collection(db, 'predictions'), where('userId', '==', user.uid));
@@ -51,10 +52,10 @@ export default function PredictionsPage() {
         setLoading(false);
       };
       fetchPredictionStats();
-    } else {
+    } else if (!user) {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, db]);
 
 
   return (

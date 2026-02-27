@@ -28,6 +28,7 @@ import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { submitPrediction } from '@/lib/firebase-actions';
+import { useFirebase } from '@/firebase/provider';
 
 const predictionSchema = z.object({
   outcome: z.enum(['HOME_WIN', 'DRAW', 'AWAY_WIN'], {
@@ -47,6 +48,7 @@ export default function PredictionDialog({ match, isOpen, onOpenChange }: Predic
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
+  const { db } = useFirebase();
 
   const form = useForm<z.infer<typeof predictionSchema>>({
     resolver: zodResolver(predictionSchema),
@@ -63,7 +65,7 @@ export default function PredictionDialog({ match, isOpen, onOpenChange }: Predic
     }
     setIsLoading(true);
     try {
-      await submitPrediction(user.uid, match, values);
+      await submitPrediction(db, user.uid, match, values);
       toast({
         title: 'Prediction Submitted!',
         description: `Your prediction for ${match.homeTeam.name} vs ${match.awayTeam.name} has been saved.`,
