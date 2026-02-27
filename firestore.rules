@@ -2,33 +2,50 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
     function isSignedIn() {
       return request.auth != null;
     }
 
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
     match /users/{userId} {
-      allow read: if true;
-      allow create: if isSignedIn()
-                    && request.auth.uid == userId
+      // Users can read their own profile.
+      allow read: if isOwner(userId);
+
+      // Rule for creating a new user document.
+      allow create: if isOwner(userId)
+                    // Ensure the email in the document matches the token
                     && request.resource.data.email == request.auth.token.email
+                    // Ensure stats are initialized to 0
                     && request.resource.data.totalPredictions == 0
                     && request.resource.data.correctPredictions == 0
                     && request.resource.data.accuracy == 0
-                    // Ensure only expected fields are present on creation
+                    // Ensure only the expected fields are present on creation.
+                    // The 'createdAt' field is sent as a sentinel and will be populated by the server.
                     && request.resource.data.keys().hasAll(['displayName', 'email', 'photoURL', 'createdAt', 'totalPredictions', 'correctPredictions', 'accuracy'])
                     && request.resource.data.size() == 7;
 
-      allow update: if isSignedIn() && request.auth.uid == userId
-                    // Prevent user from updating their own stats or creation date
-                    && request.resource.data.totalPredictions == resource.data.totalPredictions
-                    && request.resource.data.correctPredictions == resource.data.correctPredictions
-                    && request.resource.data.accuracy == resource.data.accuracy
-                    && request.resource.data.createdAt == resource.data.createdAt;
+      // Rule for updating an existing user document.
+      // This allows updating displayName, email, and photoURL on subsequent logins, but not stats.
+      allow update: if isOwner(userId)
+                    && !('createdAt' in request.resource.data)
+                    && !('totalPredictions' in request.resource.data)
+                    && !('correctPredictions' in request.resource.data)
+                    && !('accuracy' in request.resource.data);
+      
+      // Users cannot delete their own profile.
+      allow delete: if false;
     }
     
     match /predictions/{predictionId} {
+      // Users can read and list their own predictions.
       allow read, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // Users can create new predictions for themselves.
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      // Predictions are immutable.
       allow update, delete: if false;
     }
   }
