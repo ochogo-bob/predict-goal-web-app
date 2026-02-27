@@ -16,9 +16,22 @@
         "photoURL": {
             "type": "string",
             "format": "uri"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "totalPredictions": {
+          "type": "number"
+        },
+        "correctPredictions": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
         }
       },
-      "required": ["email"]
+      "required": ["email", "createdAt"]
     },
     "Prediction": {
       "title": "Prediction",

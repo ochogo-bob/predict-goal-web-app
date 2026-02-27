@@ -5,26 +5,46 @@ import {
   collection,
   serverTimestamp,
   type Firestore,
+  getDoc,
 } from 'firebase/firestore';
 import type { AppUser, Match } from '@/lib/types';
 
 export const createUserProfileDocument = async (db: Firestore, user: AppUser) => {
   if (!user) return;
   const userRef = doc(db, 'users', user.uid);
-  const { email, displayName, photoURL } = user;
+
   try {
-    await setDoc(
-      userRef,
-      {
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      // This is a new user. Create the document with initial stats.
+      const { email, displayName, photoURL } = user;
+      await setDoc(userRef, {
         displayName: displayName ?? email,
         email,
         photoURL: photoURL ?? null,
-      },
-      { merge: true }
-    );
+        createdAt: serverTimestamp(),
+        totalPredictions: 0,
+        correctPredictions: 0,
+        accuracy: 0,
+      });
+    } else {
+      // Existing user, just merge potential profile changes from the auth provider.
+      // This won't overwrite their existing stats.
+      await setDoc(
+        userRef,
+        {
+          displayName: user.displayName ?? userSnap.data()?.displayName,
+          email: user.email,
+          photoURL: user.photoURL ?? userSnap.data()?.photoURL,
+        },
+        { merge: true }
+      );
+    }
   } catch (error) {
-    console.error('Error creating user profile:', error);
-    // Do not re-throw, we don't want to block user creation if this fails
+    console.error('Error creating or updating user profile document:', error);
+    // We don't re-throw the error to avoid blocking the login/signup flow.
+    // A user can still use the app; their profile data just might be incomplete.
   }
 };
 
