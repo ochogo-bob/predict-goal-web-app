@@ -34,8 +34,14 @@ const predictionSchema = z.object({
   outcome: z.enum(['HOME_WIN', 'DRAW', 'AWAY_WIN'], {
     required_error: 'You need to select a predicted outcome.',
   }),
-  homeScore: z.coerce.number().min(0).optional(),
-  awayScore: z.coerce.number().min(0).optional(),
+  homeScore: z.preprocess(
+    (val) => (val === '' ? undefined : val),
+    z.coerce.number().min(0).optional()
+  ),
+  awayScore: z.preprocess(
+    (val) => (val === '' ? undefined : val),
+    z.coerce.number().min(0).optional()
+  ),
 });
 
 type PredictionDialogProps = {
@@ -52,6 +58,10 @@ export default function PredictionDialog({ match, isOpen, onOpenChange }: Predic
 
   const form = useForm<z.infer<typeof predictionSchema>>({
     resolver: zodResolver(predictionSchema),
+    defaultValues: {
+      homeScore: undefined,
+      awayScore: undefined,
+    },
   });
 
   async function onSubmit(values: z.infer<typeof predictionSchema>) {
@@ -139,7 +149,7 @@ export default function PredictionDialog({ match, isOpen, onOpenChange }: Predic
                     render={({ field }) => (
                         <FormItem className="flex-1">
                             <FormControl>
-                                <Input type="number" placeholder={match.homeTeam.name} {...field} />
+                                <Input type="number" placeholder={match.homeTeam.name} {...field} value={field.value ?? ''} />
                             </FormControl>
                         </FormItem>
                     )}
@@ -151,7 +161,7 @@ export default function PredictionDialog({ match, isOpen, onOpenChange }: Predic
                     render={({ field }) => (
                         <FormItem className="flex-1">
                             <FormControl>
-                                <Input type="number" placeholder={match.awayTeam.name} {...field} />
+                                <Input type="number" placeholder={match.awayTeam.name} {...field} value={field.value ?? ''} />
                             </FormControl>
                         </FormItem>
                     )}
