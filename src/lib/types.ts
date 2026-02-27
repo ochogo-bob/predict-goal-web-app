@@ -19,6 +19,7 @@ export interface Match {
     homeScore: number;
     awayScore: number;
   };
+  league?: string;
   // Data for AI Insights
   homeTeamForm: string; // e.g., "W-D-L-W-W"
   awayTeamForm: string;

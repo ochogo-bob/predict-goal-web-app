@@ -9,6 +9,7 @@ const getTeamLogo = (seed: string) => {
 
 const now = new Date();
 
+// This mock data is now used as a fallback if the API fails.
 export const mockMatches: Match[] = [
   {
     id: 'match-1',
@@ -20,6 +21,7 @@ export const mockMatches: Match[] = [
     awayTeamForm: 'W-W-W-D-W',
     headToHead: 'In the last 10 meetings, Man Utd won 4, Man City won 5, and 1 was a draw.',
     historicalData: 'Man City are the reigning champions. Man Utd finished 3rd last season.',
+    league: 'Premier League',
   },
   {
     id: 'match-2',
@@ -31,17 +33,7 @@ export const mockMatches: Match[] = [
     awayTeamForm: 'W-W-L-W-W',
     headToHead: 'Liverpool has a strong home record against Arsenal, winning 6 of the last 8 at Anfield.',
     historicalData: 'Arsenal has the best defense in the league this season, while Liverpool has the best attack.',
-  },
-  {
-    id: 'match-3',
-    homeTeam: { name: 'Chelsea', logo: getTeamLogo('chelsea-logo') },
-    awayTeam: { name: 'Tottenham Hotspur', logo: getTeamLogo('tottenham-logo') },
-    date: addDays(now, 5).toISOString(),
-    status: 'upcoming',
-    homeTeamForm: 'L-D-L-W-D',
-    awayTeamForm: 'W-L-D-W-L',
-    headToHead: 'Chelsea are unbeaten in their last 7 matches against Tottenham.',
-    historicalData: 'Both teams are competing for a top 4 spot.',
+    league: 'Premier League',
   },
   {
     id: 'match-4',
@@ -54,26 +46,99 @@ export const mockMatches: Match[] = [
     awayTeamForm: 'L-W-D-W-L',
     headToHead: 'Matches between these two are often high-scoring.',
     historicalData: 'A classic Premier League rivalry.',
-  },
-  {
-    id: 'match-5',
-    homeTeam: { name: 'Manchester City', logo: getTeamLogo('man-city-logo') },
-    awayTeam: { name: 'Liverpool', logo: getTeamLogo('liverpool-logo') },
-    date: subDays(now, 7).toISOString(),
-    status: 'finished',
-    result: { homeScore: 2, awayScore: 2 },
-    homeTeamForm: 'D-W-W-W-W',
-    awayTeamForm: 'D-D-W-W-W',
-    headToHead: 'Recent matches have been very tight and tactical.',
-    historicalData: 'The two title contenders from last season face off.',
+    league: 'Premier League',
   },
 ];
 
-// Mock function to simulate fetching data
-export const getMatches = async (): Promise<Match[]> => {
-  return Promise.resolve(mockMatches);
+const API_URL = 'https://v3.football.api-sports.io';
+const API_KEY = process.env.NEXT_PUBLIC_FOOTBALL_API_KEY;
+
+// Maps the status from the API to the status used in our app.
+const mapApiStatus = (apiStatus: string): Match['status'] => {
+  const finishedStatuses = ['FT', 'AET', 'PEN'];
+  const upcomingStatuses = ['NS', 'TBD'];
+  const liveStatuses = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT'];
+
+  if (finishedStatuses.includes(apiStatus)) return 'finished';
+  if (upcomingStatuses.includes(apiStatus)) return 'upcoming';
+  if (liveStatuses.includes(apiStatus) || apiStatus === 'LIVE') return 'live';
+  
+  return 'upcoming'; // Default to upcoming for other statuses
 };
 
+// Fetches match data from the API-Football endpoint.
+export const getMatches = async (): Promise<Match[]> => {
+  // Fallback to mock data if API key is not provided
+  if (!API_KEY || API_KEY === '<your-api-key-here>') {
+    console.warn("API-FOOTBALL key not found. Falling back to mock data. Please add NEXT_PUBLIC_FOOTBALL_API_KEY to your .env file.");
+    return Promise.resolve(mockMatches);
+  }
+
+  // Fetch data for the English Premier League for the current season.
+  const PREMIER_LEAGUE_ID = 39;
+  const CURRENT_SEASON = new Date().getFullYear();
+
+  try {
+    const response = await fetch(`${API_URL}/fixtures?league=${PREMIER_LEAGUE_ID}&season=${CURRENT_SEASON}`, {
+      headers: { 'x-apisports-key': API_KEY }
+    });
+
+    if (!response.ok) {
+      console.error("Failed to fetch matches from API-Football, status:", response.status);
+      return mockMatches; // Return mock data on failure
+    }
+
+    const data = await response.json();
+
+    // The API returns an errors object if something goes wrong with the request.
+    if (data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0)) {
+      console.error('API-Football error:', data.errors);
+      return mockMatches; // Return mock data on API error
+    }
+
+    // Transform the complex API response into our simple Match type.
+    const transformedMatches: Match[] = data.response.map((fixture: any) => ({
+      id: String(fixture.fixture.id),
+      homeTeam: {
+        name: fixture.teams.home.name,
+        logo: {
+          id: String(fixture.teams.home.id),
+          url: fixture.teams.home.logo,
+          hint: 'football club logo'
+        }
+      },
+      awayTeam: {
+        name: fixture.teams.away.name,
+        logo: {
+          id: String(fixture.teams.away.id),
+          url: fixture.teams.away.logo,
+          hint: 'football club logo'
+        }
+      },
+      date: fixture.fixture.date,
+      status: mapApiStatus(fixture.fixture.status.short),
+      result: fixture.score.fulltime.home !== null ? {
+        homeScore: fixture.score.fulltime.home,
+        awayScore: fixture.score.fulltime.away
+      } : undefined,
+      league: fixture.league.name,
+      // These fields are required by our AI insight flow but not available in this basic fixture list.
+      // A more advanced implementation would fetch these from other endpoints.
+      homeTeamForm: '', 
+      awayTeamForm: '',
+      headToHead: '',
+      historicalData: '',
+    }));
+
+    return transformedMatches;
+  } catch (error) {
+    console.error("Error fetching or transforming match data:", error);
+    return mockMatches; // Return mock data on any exception
+  }
+};
+
+// Fetches a single match by its ID.
 export const getMatchById = async (id: string): Promise<Match | undefined> => {
-  return Promise.resolve(mockMatches.find(match => match.id === id));
+  const allMatches = await getMatches();
+  return allMatches.find(match => match.id === id);
 };
