@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import MatchCard from '@/components/dashboard/match-card';
 import { getMatches, getLeaguesGroupedByCountry } from '@/lib/data';
 import { Match } from '@/lib/types';
@@ -41,20 +41,29 @@ export default function DashboardPage() {
   const [timeFilter, setTimeFilter] = useState('all');
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>(DEFAULT_LEAGUE_IDS);
   const { toast } = useToast();
+  const isInitialMount = useRef(true);
   
   useEffect(() => {
     async function loadInitialData() {
       setLoadingFilters(true);
       setLoadingMatches(true);
       try {
-        // No toast for mock data in this version as per user request to enable live data.
-        
         const [leagues, initialMatches] = await Promise.all([
           getLeaguesGroupedByCountry(),
           getMatches(DEFAULT_LEAGUE_IDS)
         ]);
+        
+        if (leagues.length === 0 && process.env.NEXT_PUBLIC_FOOTBALL_API_KEY) {
+            toast({
+                variant: "destructive",
+                title: "Live Data API Error",
+                description: "Could not fetch live league data. Displaying mock data instead. Please check your API key.",
+            });
+        }
+        
         setCountryLeagueData(leagues);
         setMatches(initialMatches);
+
       } catch (error) {
         console.error("Failed to load initial dashboard data", error);
         toast({
@@ -74,8 +83,10 @@ export default function DashboardPage() {
 
   // Refetch matches when selected leagues change
   useEffect(() => {
-    const isInitialDefaultSelection = selectedLeagues.length === DEFAULT_LEAGUE_IDS.length && selectedLeagues.every(id => DEFAULT_LEAGUE_IDS.includes(id));
-    if (isInitialDefaultSelection && matches.length > 0 && !searchTerm) {
+    // This ref prevents this effect from running on the initial component mount,
+    // as the initial data is already fetched by the `loadInitialData` effect.
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
       return;
     }
 
@@ -101,15 +112,11 @@ export default function DashboardPage() {
       }
     }
     
-    // Do not run on initial render if we're using default leagues.
-    // The initial data is already fetched in the first useEffect.
-    if (!isInitialDefaultSelection || searchTerm) {
-        fetchMatchesForSelection();
-    }
-  // We disable the lint rule here because we explicitly do not want this to run
-  // every time `matches` changes, which would cause an infinite loop.
+    fetchMatchesForSelection();
+  
+  // We only want this effect to run when the user changes their league selection.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedLeagues, toast]);
+  }, [selectedLeagues]);
 
   const baseFilteredMatches = useMemo(() => {
     let filtered = matches;
