@@ -156,49 +156,52 @@ export const getMatches = async (): Promise<Match[]> => {
     return Promise.resolve(mockMatches);
   }
 
-  const now = new Date();
-  const currentMonth = now.getMonth(); // 0-indexed (January is 0)
-  const currentYear = now.getFullYear();
-  const season = currentMonth < 7 ? currentYear - 1 : currentYear;
-
   try {
-    const fetchPromises = Object.values(LEAGUE_IDS).map(leagueId =>
-      fetch(`${API_URL}/fixtures?league=${leagueId}&season=${season}`, {
-        headers: {
-          'x-apisports-key': API_KEY,
-          'x-rapidapi-host': 'v3.football.api-sports.io'
+    const fetchFixtures = async (endpoint: string) => {
+        const response = await fetch(`${API_URL}/fixtures?${endpoint}`, {
+             headers: {
+                'x-apisports-key': API_KEY,
+                'x-rapidapi-host': 'v3.football.api-sports.io'
+            }
+        });
+        if (!response.ok) {
+            console.error(`Failed to fetch matches for endpoint ${endpoint}, status: ${response.status}`);
+            return [];
         }
-      })
-    );
+        const data = await response.json();
+        const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
 
-    const responses = await Promise.all(fetchPromises);
-    
-    let allFixtures: any[] = [];
-    for (const response of responses) {
-      if (!response.ok) {
-        console.error(`Failed to fetch matches for a league, status: ${response.status}`);
-        continue; // Skip this league and continue with others
-      }
-      const data = await response.json();
-      const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
-
-      if (hasErrors || data.results === 0) {
-        if (data.results === 0) {
-            console.warn(`API-Football returned 0 results for a league. This may be due to an invalid API key, plan restrictions, or no matches for the query.`);
-        } else {
-            console.error('API-Football error for a league:', data.errors);
+        if (hasErrors || data.results === 0) {
+            if (data.results === 0) {
+                console.warn(`API-Football returned 0 results for endpoint ${endpoint}.`);
+            } else {
+                console.error(`API-Football error for endpoint ${endpoint}:`, data.errors);
+            }
+            return [];
         }
-        continue;
-      }
-      allFixtures = allFixtures.concat(data.response);
-    }
+        return data.response;
+    };
     
+    const leaguePromises = Object.values(LEAGUE_IDS).flatMap(leagueId => [
+        fetchFixtures(`league=${leagueId}&last=10`), // Get last 10 finished matches
+        fetchFixtures(`league=${leagueId}&next=10`),  // Get next 10 upcoming matches
+    ]);
+
+    const allFixturesArrays = await Promise.all(leaguePromises);
+    const allFixtures = allFixturesArrays.flat();
+
     if (allFixtures.length === 0) {
       console.warn("No matches found for any league after fetching. Falling back to mock data.");
       return mockMatches;
     }
 
-    return transformMatches(allFixtures);
+    // Use a Map to remove duplicate fixtures by ID, just in case
+    const uniqueFixtures = new Map();
+    allFixtures.forEach(fixture => {
+        uniqueFixtures.set(fixture.fixture.id, fixture);
+    });
+
+    return transformMatches(Array.from(uniqueFixtures.values()));
 
   } catch (error) {
     console.error("Error fetching or transforming match data:", error);
@@ -248,34 +251,54 @@ const getTeamSeasonStats = async (teamId: number, leagueId: number, season: numb
     }
 }
 
-// Fetches a single match by its ID from the main list, then enhances it with detailed stats.
+// Fetches a single match by its ID from the API, then enhances it with detailed stats.
 export const getMatchById = async (id: string): Promise<Match | undefined> => {
-  const allMatches = await getMatches();
-  const match = allMatches.find(match => match.id === id);
-
-  if (!match || !match.leagueId) return match;
-
-  const now = new Date();
-  const season = now.getMonth() < 7 ? now.getFullYear() - 1 : now.getFullYear();
+  if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
+      console.warn("API key not available for getMatchById, falling back to mock data.");
+      return mockMatches.find(match => match.id === id);
+  }
 
   try {
+      const response = await fetch(`${API_URL}/fixtures?id=${id}`, {
+          headers: {
+              'x-apisports-key': API_KEY,
+          }
+      });
+       if (!response.ok) {
+            console.error(`Failed to fetch match ${id}, status: ${response.status}`);
+            return mockMatches.find(match => match.id === id); // Fallback
+        }
+        const data = await response.json();
+        if ((data.errors && Object.keys(data.errors).length > 0 && !Array.isArray(data.errors)) || (Array.isArray(data.errors) && data.errors.length > 0) || data.results === 0) {
+            console.error(`API-Football error for match ${id}:`, data.errors);
+            return mockMatches.find(match => match.id === id); // Fallback
+        }
+
+      const transformedMatch = transformMatches(data.response)[0];
+
+      if (!transformedMatch || !transformedMatch.leagueId) return transformedMatch;
+
+      const now = new Date();
+      const season = now.getMonth() < 7 ? now.getFullYear() - 1 : now.getFullYear();
+
       const [homeStats, awayStats] = await Promise.all([
-          getTeamSeasonStats(parseInt(match.homeTeam.logo.id), parseInt(match.leagueId), season),
-          getTeamSeasonStats(parseInt(match.awayTeam.logo.id), parseInt(match.leagueId), season)
+          getTeamSeasonStats(parseInt(transformedMatch.homeTeam.logo.id), parseInt(transformedMatch.leagueId), season),
+          getTeamSeasonStats(parseInt(transformedMatch.awayTeam.logo.id), parseInt(transformedMatch.leagueId), season)
       ]);
 
       if (homeStats) {
-          match.homeTeamStats = homeStats;
-          match.homeTeamForm = homeStats.form;
+          transformedMatch.homeTeamStats = homeStats;
+          transformedMatch.homeTeamForm = homeStats.form;
       }
       if (awayStats) {
-          match.awayTeamStats = awayStats;
-          match.awayTeamForm = awayStats.form;
+          transformedMatch.awayTeamStats = awayStats;
+          transformedMatch.awayTeamForm = awayStats.form;
       }
-  } catch (error) {
-      console.error("Failed to fetch detailed team stats:", error);
-      // Return the basic match object even if stats fetching fails
-  }
 
-  return match;
+      return transformedMatch;
+
+  } catch (error) {
+      console.error(`Error fetching match by ID ${id}:`, error);
+      return mockMatches.find(match => match.id === id); // Fallback on any exception
+  }
 };
