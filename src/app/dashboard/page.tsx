@@ -48,14 +48,6 @@ export default function DashboardPage() {
       setLoadingFilters(true);
       setLoadingMatches(true);
       try {
-        if (!process.env.NEXT_PUBLIC_FOOTBALL_API_KEY || process.env.NEXT_PUBLIC_FOOTBALL_API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
-            toast({
-                title: "Displaying Mock Data",
-                description: "Add an API-Football key to your .env file to see live data.",
-                duration: 5000,
-            });
-        }
-        
         const [leagues, initialMatches] = await Promise.all([
           getLeaguesGroupedByCountry(),
           getMatches(DEFAULT_LEAGUE_IDS)
