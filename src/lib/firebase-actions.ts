@@ -8,6 +8,7 @@ import {
   getDoc,
 } from 'firebase/firestore';
 import type { AppUser, Match } from '@/lib/types';
+import type { GenerateMatchInsightsOutput } from '@/ai/insights-schema';
 
 export const createUserProfileDocument = async (db: Firestore, user: AppUser) => {
   if (!user) return;
@@ -79,4 +80,23 @@ export const submitPrediction = async (
     console.error('Error submitting prediction:', error);
     throw new Error('Failed to submit prediction.');
   }
+};
+
+export const getCachedInsight = async (db: Firestore, matchId: string): Promise<GenerateMatchInsightsOutput | null> => {
+    const insightRef = doc(db, 'match_insights', matchId);
+    const docSnap = await getDoc(insightRef);
+    if (docSnap.exists()) {
+        return docSnap.data() as GenerateMatchInsightsOutput;
+    }
+    return null;
+};
+
+export const cacheInsight = async (db: Firestore, matchId: string, insight: GenerateMatchInsightsOutput) => {
+    const insightRef = doc(db, 'match_insights', matchId);
+    try {
+        await setDoc(insightRef, insight);
+    } catch (error) {
+        console.error("Error caching insight: ", error);
+        // Don't throw, caching failure is not critical
+    }
 };

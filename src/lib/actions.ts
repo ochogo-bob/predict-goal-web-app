@@ -2,9 +2,9 @@
 
 import {
   generateMatchInsights,
-  type GenerateMatchInsightsInput,
-  type GenerateMatchInsightsOutput,
 } from '@/ai/flows/generate-match-insights';
+import type { GenerateMatchInsightsInput, GenerateMatchInsightsOutput } from '@/ai/insights-schema';
+
 
 export async function getAIInsights(
   input: GenerateMatchInsightsInput

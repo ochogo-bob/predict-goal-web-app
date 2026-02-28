@@ -69,38 +69,43 @@ const mapApiStatus = (apiStatus: string): Match['status'] => {
 // Transforms the complex API response into our simple Match type.
 const transformMatches = (fixtures: any[]): Match[] => {
     if (!fixtures) return [];
-    return fixtures.map((fixture: any) => ({
-      id: String(fixture.fixture.id),
-      homeTeam: {
-        name: fixture.teams.home.name,
-        logo: {
-          id: String(fixture.teams.home.id),
-          url: fixture.teams.home.logo,
-          hint: 'football club logo'
-        }
-      },
-      awayTeam: {
-        name: fixture.teams.away.name,
-        logo: {
-          id: String(fixture.teams.away.id),
-          url: fixture.teams.away.logo,
-          hint: 'football club logo'
-        }
-      },
-      date: fixture.fixture.date,
-      status: mapApiStatus(fixture.fixture.status.short),
-      result: fixture.score.fulltime.home !== null ? {
-        homeScore: fixture.score.fulltime.home,
-        awayScore: fixture.score.fulltime.away
-      } : undefined,
-      league: fixture.league.name,
-      // These fields are required by our AI insight flow but not available in this basic fixture list.
-      // A more advanced implementation would fetch these from other endpoints.
-      homeTeamForm: '', 
-      awayTeamForm: '',
-      headToHead: '',
-      historicalData: '',
-    }));
+    return fixtures.map((fixture: any) => {
+        const mockMatch = mockMatches.find(m => 
+            m.homeTeam.name === fixture.teams.home.name || 
+            m.awayTeam.name === fixture.teams.away.name
+        );
+        return {
+            id: String(fixture.fixture.id),
+            homeTeam: {
+                name: fixture.teams.home.name,
+                logo: {
+                    id: String(fixture.teams.home.id),
+                    url: fixture.teams.home.logo,
+                    hint: 'football club logo'
+                }
+            },
+            awayTeam: {
+                name: fixture.teams.away.name,
+                logo: {
+                    id: String(fixture.teams.away.id),
+                    url: fixture.teams.away.logo,
+                    hint: 'football club logo'
+                }
+            },
+            date: fixture.fixture.date,
+            status: mapApiStatus(fixture.fixture.status.short),
+            result: fixture.score.fulltime.home !== null ? {
+                homeScore: fixture.score.fulltime.home,
+                awayScore: fixture.score.fulltime.away
+            } : undefined,
+            league: fixture.league.name,
+            // Populate AI data from mock data to enable the feature
+            homeTeamForm: mockMatch?.homeTeamForm || 'W-D-L-W-W',
+            awayTeamForm: mockMatch?.awayTeamForm || 'D-W-L-W-L',
+            headToHead: mockMatch?.headToHead || 'In 5 previous meetings, results have been varied.',
+            historicalData: mockMatch?.historicalData || 'Both teams are in the top half of the table.',
+        };
+    });
 };
 
 

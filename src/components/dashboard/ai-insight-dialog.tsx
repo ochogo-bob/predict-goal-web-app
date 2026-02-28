@@ -12,9 +12,11 @@ import { useState, useEffect } from 'react';
 import { Loader2, Bot } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { getAIInsights } from '@/lib/actions';
-import type { GenerateMatchInsightsOutput } from '@/ai/flows/generate-match-insights';
+import { GenerateMatchInsightsOutput } from '@/ai/insights-schema';
 import { Badge } from '../ui/badge';
 import ProbabilityChart from './probability-chart';
+import { useFirebase } from '@/firebase/provider';
+import { getCachedInsight, cacheInsight } from '@/lib/firebase-actions';
 
 type AIInsightDialogProps = {
   match: Match;
@@ -26,12 +28,22 @@ export default function AIInsightDialog({ match, isOpen, onOpenChange }: AIInsig
   const [isLoading, setIsLoading] = useState(false);
   const [insights, setInsights] = useState<GenerateMatchInsightsOutput | null>(null);
   const { toast } = useToast();
+  const { db } = useFirebase();
 
   useEffect(() => {
-    if (isOpen && !insights) {
+    if (isOpen && !insights && db) {
       const fetchInsights = async () => {
         setIsLoading(true);
         try {
+          // 1. Check for cached insights first
+          const cached = await getCachedInsight(db, match.id);
+          if (cached) {
+            setInsights(cached);
+            setIsLoading(false);
+            return;
+          }
+
+          // 2. If not cached, generate new insights
           const result = await getAIInsights({
             homeTeamName: match.homeTeam.name,
             awayTeamName: match.awayTeam.name,
@@ -42,6 +54,10 @@ export default function AIInsightDialog({ match, isOpen, onOpenChange }: AIInsig
             historicalMatchData: match.historicalData,
           });
           setInsights(result);
+
+          // 3. Cache the newly generated insights
+          await cacheInsight(db, match.id, result);
+
         } catch (error) {
           toast({
             variant: 'destructive',
@@ -55,7 +71,7 @@ export default function AIInsightDialog({ match, isOpen, onOpenChange }: AIInsig
       };
       fetchInsights();
     }
-  }, [isOpen, insights, match, onOpenChange, toast]);
+  }, [isOpen, insights, match, onOpenChange, toast, db]);
 
   const getConfidenceColor = (level: 'High' | 'Medium' | 'Low') => {
     switch (level) {

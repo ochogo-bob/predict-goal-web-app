@@ -50,5 +50,11 @@ service cloud.firestore {
       // Predictions are immutable.
       allow update, delete: if false;
     }
+
+    match /match_insights/{matchId} {
+      // Any signed-in user can read or write to the cache.
+      // This is acceptable for non-sensitive, generated data.
+      allow read, write: if isSignedIn();
+    }
   }
 }

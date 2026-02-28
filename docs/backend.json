@@ -73,6 +73,20 @@
         }
       },
       "required": ["userId", "matchId", "predictedOutcome", "createdAt", "match"]
+    },
+    "MatchInsight": {
+      "title": "Match Insight",
+      "description": "Cached AI-generated insights for a football match.",
+      "type": "object",
+      "properties": {
+        "insights": { "type": "string" },
+        "homeWinProbability": { "type": "number" },
+        "drawProbability": { "type": "number" },
+        "awayWinProbability": { "type": "number" },
+        "predictedOutcome": { "type": "string", "enum": ["Home Win", "Draw", "Away Win"] },
+        "confidenceLevel": { "type": "string", "enum": ["High", "Medium", "Low"] }
+      },
+      "required": ["insights", "homeWinProbability", "drawProbability", "awayWinProbability", "predictedOutcome", "confidenceLevel"]
     }
   },
   "auth": {
@@ -93,6 +107,12 @@
         "$ref": "#/entities/Prediction"
       },
       "description": "Stores all predictions made by users."
+    },
+    "/match_insights/{matchId}": {
+      "schema": {
+        "$ref": "#/entities/MatchInsight"
+      },
+      "description": "Stores cached AI-generated insights for matches."
     }
   }
 }
