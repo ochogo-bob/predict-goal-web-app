@@ -17,6 +17,7 @@ import { Badge } from '../ui/badge';
 import ProbabilityChart from './probability-chart';
 import { useFirebase } from '@/firebase/provider';
 import { getCachedInsight, cacheInsight } from '@/lib/firebase-actions';
+import { ScrollArea } from '../ui/scroll-area';
 
 type AIInsightDialogProps = {
   match: Match;
@@ -100,38 +101,40 @@ export default function AIInsightDialog({ match, isOpen, onOpenChange }: AIInsig
           </div>
         )}
         {insights && (
-          <div className="space-y-6">
-            <div>
-              <h3 className="font-semibold font-headline mb-2">Outcome Probability</h3>
-              <div className="h-48">
-                <ProbabilityChart
-                  homeWin={insights.homeWinProbability}
-                  draw={insights.drawProbability}
-                  awayWin={insights.awayWinProbability}
-                  homeTeamName={match.homeTeam.name}
-                  awayTeamName={match.awayTeam.name}
-                />
+          <ScrollArea className="max-h-[60vh] pr-6">
+            <div className="space-y-6">
+              <div>
+                <h3 className="font-semibold font-headline mb-2">Outcome Probability</h3>
+                <div className="h-48">
+                  <ProbabilityChart
+                    homeWin={insights.homeWinProbability}
+                    draw={insights.drawProbability}
+                    awayWin={insights.awayWinProbability}
+                    homeTeamName={match.homeTeam.name}
+                    awayTeamName={match.awayTeam.name}
+                  />
+                </div>
+              </div>
+              
+              <div className="flex justify-between items-center bg-secondary/50 p-3 rounded-lg">
+                  <div className="space-y-1">
+                      <p className="text-sm text-muted-foreground">Predicted Outcome</p>
+                      <p className="font-bold text-lg font-headline">{insights.predictedOutcome}</p>
+                  </div>
+                  <div className="space-y-1 text-right">
+                      <p className="text-sm text-muted-foreground">Confidence</p>
+                      <Badge variant="outline" className={getConfidenceColor(insights.confidenceLevel)}>{insights.confidenceLevel}</Badge>
+                  </div>
+              </div>
+
+              <div>
+                <h3 className="font-semibold font-headline mb-2">Key Insights</h3>
+                <p className="text-sm text-muted-foreground bg-secondary/30 p-4 rounded-md border border-border">
+                  {insights.insights}
+                </p>
               </div>
             </div>
-            
-            <div className="flex justify-between items-center bg-secondary/50 p-3 rounded-lg">
-                <div className="space-y-1">
-                    <p className="text-sm text-muted-foreground">Predicted Outcome</p>
-                    <p className="font-bold text-lg font-headline">{insights.predictedOutcome}</p>
-                </div>
-                <div className="space-y-1 text-right">
-                    <p className="text-sm text-muted-foreground">Confidence</p>
-                    <Badge variant="outline" className={getConfidenceColor(insights.confidenceLevel)}>{insights.confidenceLevel}</Badge>
-                </div>
-            </div>
-
-            <div>
-              <h3 className="font-semibold font-headline mb-2">Key Insights</h3>
-              <p className="text-sm text-muted-foreground bg-secondary/30 p-4 rounded-md border border-border">
-                {insights.insights}
-              </p>
-            </div>
-          </div>
+          </ScrollArea>
         )}
       </DialogContent>
     </Dialog>
