@@ -26,7 +26,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [timeFilter, setTimeFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('startTime');
+  const [countryFilter, setCountryFilter] = useState('all');
   
   useEffect(() => {
     async function loadMatches() {
@@ -37,17 +37,13 @@ export default function DashboardPage() {
     }
     loadMatches();
   }, []);
-  
-  const leaguePriority: { [key: string]: number } = {
-    'Premier League': 1,
-    'La Liga': 2,
-    'Serie A': 3,
-    'Bundesliga': 4,
-  };
 
-  const filteredAndSortedMatches = useMemo(() => {
-    const now = new Date();
-    
+  const availableCountries = useMemo(() => {
+    const countries = new Set(matches.map(match => match.country).filter(Boolean));
+    return ['all', ...Array.from(countries).sort()];
+  }, [matches]);
+
+  const baseFilteredMatches = useMemo(() => {
     return matches
         .filter(match =>
             match.homeTeam.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -55,44 +51,44 @@ export default function DashboardPage() {
             match.league?.toLowerCase().includes(searchTerm.toLowerCase())
         )
         .filter(match => {
-            if (match.status === 'finished' || timeFilter === 'all') {
-              return true;
-            }
-            const matchDate = new Date(match.date);
-            switch (timeFilter) {
-                case 'today':
-                    return isToday(matchDate);
-                case 'tomorrow':
-                    return isTomorrow(matchDate);
-                case 'next48hrs':
-                    return isWithinInterval(matchDate, { start: now, end: addHours(now, 48) });
-                case 'nextWeek':
-                     return isWithinInterval(matchDate, { start: now, end: addDays(now, 7) });
-                default:
-                    return true;
-            }
-        })
-        .sort((a, b) => {
-            if (sortBy === 'topLeagues') {
-                const leagueA = a.league ? leaguePriority[a.league] || 99 : 99;
-                const leagueB = b.league ? leaguePriority[b.league] || 99 : 99;
-                if (leagueA !== leagueB) return leagueA - leagueB;
-            }
-            
-            // If leagues are same or not sorting by league, sort by time
-            if (a.status === 'finished' && b.status === 'finished') {
-                return new Date(b.date).getTime() - new Date(a.date).getTime();
-            }
-            if (a.status !== 'finished' && b.status !== 'finished') {
-                return new Date(a.date).getTime() - new Date(b.date).getTime();
-            }
-            return 0;
+            if (countryFilter === 'all' || !match.country) return true;
+            return match.country === countryFilter;
         });
-  }, [matches, searchTerm, timeFilter, sortBy]);
+  }, [matches, searchTerm, countryFilter]);
 
+  const upcomingMatches = useMemo(() => {
+    const now = new Date();
+    const upcoming = baseFilteredMatches.filter(m => m.status === 'upcoming' || m.status === 'live');
 
-  const upcomingMatches = filteredAndSortedMatches.filter(m => m.status === 'upcoming' || m.status === 'live');
-  const finishedMatches = filteredAndSortedMatches.filter(m => m.status === 'finished');
+    const timeFiltered = upcoming.filter(match => {
+        if (timeFilter === 'all') {
+          return true;
+        }
+        const matchDate = new Date(match.date);
+        switch (timeFilter) {
+            case 'today':
+                return isToday(matchDate);
+            case 'tomorrow':
+                return isTomorrow(matchDate);
+            case 'next48hrs':
+                return isWithinInterval(matchDate, { start: now, end: addHours(now, 48) });
+            case 'nextWeek':
+                 return isWithinInterval(matchDate, { start: now, end: addDays(now, 7) });
+            default:
+                return true;
+        }
+    });
+
+    return timeFiltered.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  }, [baseFilteredMatches, timeFilter]);
+
+  const finishedMatches = useMemo(() => {
+    return baseFilteredMatches
+        .filter(m => m.status === 'finished')
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [baseFilteredMatches]);
+
 
   return (
     <div className="container py-8">
@@ -121,13 +117,16 @@ export default function DashboardPage() {
                     <SelectItem value="nextWeek">Next Week</SelectItem>
                 </SelectContent>
             </Select>
-            <Select value={sortBy} onValueChange={setSortBy}>
+            <Select value={countryFilter} onValueChange={setCountryFilter}>
                 <SelectTrigger className="lg:col-span-1">
-                    <SelectValue placeholder="Sort by..." />
+                    <SelectValue placeholder="Filter by country..." />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem value="startTime">Start Time</SelectItem>
-                    <SelectItem value="topLeagues">Top Leagues</SelectItem>
+                     {availableCountries.map(country => (
+                        <SelectItem key={country} value={country}>
+                            {country === 'all' ? 'All Countries' : country}
+                        </SelectItem>
+                    ))}
                 </SelectContent>
             </Select>
         </div>

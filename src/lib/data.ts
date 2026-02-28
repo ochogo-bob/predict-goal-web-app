@@ -23,6 +23,7 @@ export const mockMatches: Match[] = [
     headToHead: 'In the last 10 meetings, Man Utd won 4, Man City won 5, and 1 was a draw.',
     historicalData: 'Man City are the reigning champions. Man Utd finished 3rd last season.',
     league: 'Premier League',
+    country: 'England',
     keyInjuriesAndSuspensions: ['Marcus Rashford (Out)', 'Kevin De Bruyne (Questionable)'],
   },
   {
@@ -36,6 +37,7 @@ export const mockMatches: Match[] = [
     headToHead: 'Liverpool has a strong home record against Arsenal, winning 6 of the last 8 at Anfield.',
     historicalData: 'Arsenal has the best defense in the league this season, while Liverpool has the best attack.',
     league: 'Premier League',
+    country: 'England',
     keyInjuriesAndSuspensions: ['Bukayo Saka (Fit)', 'Mohamed Salah (Fit)'],
   },
   // La Liga
@@ -50,6 +52,7 @@ export const mockMatches: Match[] = [
     headToHead: 'The classic "El Clásico". Real Madrid has won 3 of the last 5 encounters.',
     historicalData: 'Two of the most successful clubs in football history.',
     league: 'La Liga',
+    country: 'Spain',
     keyInjuriesAndSuspensions: ['Jude Bellingham (Suspended)', 'Frenkie de Jong (Out)'],
   },
   // Serie A
@@ -64,6 +67,7 @@ export const mockMatches: Match[] = [
     headToHead: 'The "Derby d\'Italia". Inter has been dominant in recent seasons.',
     historicalData: 'Inter are the current Serie A champions.',
     league: 'Serie A',
+    country: 'Italy',
     keyInjuriesAndSuspensions: [],
   },
   {
@@ -78,6 +82,7 @@ export const mockMatches: Match[] = [
     headToHead: 'Matches between these two are often high-scoring.',
     historicalData: 'A classic Premier League rivalry.',
     league: 'Premier League',
+    country: 'England',
     keyInjuriesAndSuspensions: [],
   },
 ];
@@ -138,6 +143,7 @@ const transformMatches = (fixtures: any[]): Match[] => {
             } : undefined,
             league: fixture.league.name,
             leagueId: String(fixture.league.id),
+            country: fixture.league.country,
             // Populate AI data from mock data to enable the feature
             homeTeamForm: mockMatch?.homeTeamForm || 'W-D-L-W-W',
             awayTeamForm: mockMatch?.awayTeamForm || 'D-W-L-W-L',

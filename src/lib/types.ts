@@ -28,6 +28,7 @@ export interface Match {
   };
   league?: string;
   leagueId?: string;
+  country?: string;
   // Data for AI Insights
   homeTeamForm: string; // e.g., "W-D-L-W-W"
   awayTeamForm: string;
