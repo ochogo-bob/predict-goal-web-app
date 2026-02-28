@@ -47,14 +47,8 @@ export default function DashboardPage() {
       setLoadingFilters(true);
       setLoadingMatches(true);
       try {
-        if (!process.env.NEXT_PUBLIC_FOOTBALL_API_KEY) {
-          toast({
-            title: "Displaying Mock Data",
-            description: "Please add your API-Football key to .env.local to see live data.",
-            duration: 8000,
-          });
-        }
-
+        // No toast for mock data in this version as per user request to enable live data.
+        
         const [leagues, initialMatches] = await Promise.all([
           getLeaguesGroupedByCountry(),
           getMatches(DEFAULT_LEAGUE_IDS)
@@ -80,10 +74,8 @@ export default function DashboardPage() {
 
   // Refetch matches when selected leagues change
   useEffect(() => {
-    // This effect should not run on the initial render with default leagues,
-    // as that's handled by loadInitialData.
     const isInitialDefaultSelection = selectedLeagues.length === DEFAULT_LEAGUE_IDS.length && selectedLeagues.every(id => DEFAULT_LEAGUE_IDS.includes(id));
-    if (isInitialDefaultSelection && matches.length > 0) {
+    if (isInitialDefaultSelection && matches.length > 0 && !searchTerm) {
       return;
     }
 
@@ -108,7 +100,12 @@ export default function DashboardPage() {
         setLoadingMatches(false);
       }
     }
-    fetchMatchesForSelection();
+    
+    // Do not run on initial render if we're using default leagues.
+    // The initial data is already fetched in the first useEffect.
+    if (!isInitialDefaultSelection || searchTerm) {
+        fetchMatchesForSelection();
+    }
   // We disable the lint rule here because we explicitly do not want this to run
   // every time `matches` changes, which would cause an infinite loop.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,11 +115,12 @@ export default function DashboardPage() {
     let filtered = matches;
 
     if (searchTerm) {
-        filtered = filtered.filter(match =>
-            match.homeTeam.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            match.awayTeam.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            match.league?.toLowerCase().includes(searchTerm.toLowerCase())
-        );
+      const searchTerms = searchTerm.toLowerCase().split(' ').filter(term => term.length > 0);
+      
+      filtered = filtered.filter(match => {
+          const matchText = `${match.homeTeam.name} ${match.awayTeam.name} ${match.league || ''}`.toLowerCase();
+          return searchTerms.every(term => matchText.includes(term));
+      });
     }
     
     return filtered;
