@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import MatchCard from '@/components/dashboard/match-card';
-import { getMatches, getLeaguesGroupedByCountry } from '@/lib/data';
+import { getMatches, getLeaguesGroupedByCountry, searchFixturesByTeamName } from '@/lib/data';
 import { Match } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import MatchCardSkeleton from '@/components/dashboard/match-card-skeleton';
@@ -44,7 +44,8 @@ export default function DashboardPage() {
   const [dataSource, setDataSource] = useState<string>('');
   const { toast } = useToast();
   const isInitialMount = useRef(true);
-  
+  const [searchedMatches, setSearchedMatches] = useState<Match[] | null>(null);
+
   useEffect(() => {
     async function loadInitialData() {
       setLoadingFilters(true);
@@ -88,6 +89,9 @@ export default function DashboardPage() {
       isInitialMount.current = false;
       return;
     }
+     if (searchTerm.trim() !== '') {
+        return;
+    }
 
     async function fetchMatchesForSelection() {
       if (selectedLeagues.length === 0) {
@@ -115,26 +119,43 @@ export default function DashboardPage() {
     fetchMatchesForSelection();
   
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedLeagues]);
+  }, [selectedLeagues, searchTerm]);
 
-  const baseFilteredMatches = useMemo(() => {
-    let filtered = matches;
+   useEffect(() => {
+      const trimmedSearch = searchTerm.trim();
+      if (trimmedSearch === '') {
+          setSearchedMatches(null);
+          return;
+      }
 
-    if (searchTerm) {
-      const searchTerms = searchTerm.toLowerCase().split(' ').filter(term => term.length > 0);
-      
-      filtered = filtered.filter(match => {
-          const matchText = `${match.homeTeam.name} ${match.awayTeam.name} ${match.league || ''}`.toLowerCase();
-          return searchTerms.every(term => matchText.includes(term));
-      });
-    }
-    
-    return filtered;
-  }, [matches, searchTerm]);
+      const handler = setTimeout(async () => {
+          setLoadingMatches(true);
+          try {
+              const { matches: foundMatches, source } = await searchFixturesByTeamName(trimmedSearch);
+              setSearchedMatches(foundMatches);
+              setDataSource(source);
+              if (foundMatches.length === 0) {
+                  toast({
+                      title: "No Results",
+                      description: `No matches found for "${trimmedSearch}".`,
+                  });
+              }
+          } catch (error) {
+              console.error("Failed to search matches:", error);
+              toast({ variant: "destructive", title: "Search Error", description: "Could not perform search." });
+          } finally {
+              setLoadingMatches(false);
+          }
+      }, 500); // 500ms debounce
+
+      return () => clearTimeout(handler);
+  }, [searchTerm, toast]);
+
+  const matchesToDisplay = searchedMatches !== null ? searchedMatches : matches;
 
   const upcomingMatches = useMemo(() => {
     const now = new Date();
-    const upcoming = baseFilteredMatches.filter(m => m.status === 'upcoming' || m.status === 'live');
+    const upcoming = matchesToDisplay.filter(m => m.status === 'upcoming' || m.status === 'live');
 
     const timeFiltered = upcoming.filter(match => {
         if (timeFilter === 'all') return true;
@@ -149,13 +170,13 @@ export default function DashboardPage() {
     });
 
     return timeFiltered.sort((a, b) => new Date(a.date).getTime() - new Date(a.date).getTime());
-  }, [baseFilteredMatches, timeFilter]);
+  }, [matchesToDisplay, timeFilter]);
 
   const finishedMatches = useMemo(() => {
-    return baseFilteredMatches
+    return matchesToDisplay
         .filter(m => m.status === 'finished')
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [baseFilteredMatches]);
+  }, [matchesToDisplay]);
 
   const hasActiveFilters = searchTerm.length > 0 || (selectedLeagues.length > 0 && selectedLeagues.length !== DEFAULT_LEAGUE_IDS.length);
 
@@ -193,7 +214,7 @@ export default function DashboardPage() {
                 <div className="relative md:col-span-2">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
-                        placeholder="Search teams or leagues..."
+                        placeholder="Search teams..."
                         className="pl-10"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}

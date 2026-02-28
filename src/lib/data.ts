@@ -295,3 +295,63 @@ export const getMatchById = async (id: string): Promise<Match | undefined> => {
       return mockMatches.find(match => match.id === id); // Fallback on any exception
   }
 };
+
+
+export const searchFixturesByTeamName = async (teamName: string): Promise<{ matches: Match[], source: string }> => {
+    if (!API_KEY_AF) {
+        console.warn("API-Football key not available for team search, returning mock data.");
+        const lowerCaseSearch = teamName.toLowerCase();
+        const filtered = mockMatches.filter(m => 
+            m.homeTeam.name.toLowerCase().includes(lowerCaseSearch) ||
+            m.awayTeam.name.toLowerCase().includes(lowerCaseSearch)
+        );
+        return { matches: filtered, source: 'Mock Search' };
+    }
+
+    try {
+        console.log(`🔄 Searching teams with name: ${teamName} using API-Football...`);
+        // Step 1: Search for the team to get its ID
+        const teamResponse = await fetch(`${API_URL_AF}/teams?search=${teamName}`, {
+            headers: { 'x-apisports-key': API_KEY_AF }
+        });
+        if (!teamResponse.ok) throw new Error(`API-Football teams search failed with status ${teamResponse.status}`);
+        const teamData = await teamResponse.json();
+
+        if (teamData.results === 0) {
+             return { matches: [], source: 'API-Football' };
+        }
+
+        // Using the first result. For a better UX, one could show a list of teams to the user.
+        const teamId = teamData.response[0]?.team?.id;
+
+        if (!teamId) {
+             return { matches: [], source: 'API-Football' };
+        }
+        
+        console.log(`✅ Found team ID: ${teamId}. Fetching fixtures...`);
+        
+        // Step 2: Fetch fixtures for that team for the current season.
+        const now = new Date();
+        const season = now.getMonth() < 7 ? now.getFullYear() - 1 : now.getFullYear();
+
+        const fixturesResponse = await fetch(`${API_URL_AF}/fixtures?team=${teamId}&season=${season}`, {
+            headers: { 'x-apisports-key': API_KEY_AF }
+        });
+
+        if (!fixturesResponse.ok) throw new Error(`API-Football fixtures fetch failed with status ${fixturesResponse.status}`);
+        const fixturesData = await fixturesResponse.json();
+
+        const matches = transformApiFootballMatches(fixturesData.response);
+        console.log(`✅ Success fetching fixtures for team via search.`);
+        return { matches, source: 'API-Football' };
+
+    } catch (error) {
+        console.warn('⚠️ API-Football search failed:', (error as Error).message);
+        const lowerCaseSearch = teamName.toLowerCase();
+        const filtered = mockMatches.filter(m => 
+            m.homeTeam.name.toLowerCase().includes(lowerCaseSearch) ||
+            m.awayTeam.name.toLowerCase().includes(lowerCaseSearch)
+        );
+        return { matches: filtered, source: 'Mock Search Fallback' };
+    }
+}
