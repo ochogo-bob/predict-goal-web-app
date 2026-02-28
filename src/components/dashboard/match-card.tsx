@@ -8,7 +8,6 @@ import { Calendar, Clock, Swords, Bot, Pencil, Trophy } from 'lucide-react';
 import { format } from 'date-fns';
 import { useState } from 'react';
 import PredictionDialog from './prediction-dialog';
-import AIInsightDialog from './ai-insight-dialog';
 import { Badge } from '../ui/badge';
 import Link from 'next/link';
 
@@ -70,7 +69,6 @@ const MatchCardVisuals = ({ match }: { match: Match }) => (
 
 export default function MatchCard({ match }: MatchCardProps) {
   const [isPredictionDialogOpen, setPredictionDialogOpen] = useState(false);
-  const [isInsightDialogOpen, setInsightDialogOpen] = useState(false);
 
   // For finished or live matches, the entire card is a link to the analysis page.
   // This provides a large, easy-to-click target and a clear path to the deep analysis view.
@@ -89,15 +87,18 @@ export default function MatchCard({ match }: MatchCardProps) {
     );
   }
   
-  // For upcoming matches, we provide interactive buttons for making predictions and viewing on-demand AI insights.
+  // For upcoming matches, we provide explicit "Analyze" and "Predict" buttons.
+  // "Analyze" now links directly to the full analysis page.
   return (
     <>
       <Card className="flex flex-col justify-between transition-all hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1">
         <MatchCardVisuals match={match} />
         <CardFooter className="flex justify-between gap-2">
-            <Button variant="secondary" className="w-full" onClick={() => setInsightDialogOpen(true)} disabled={match.homeTeamForm === ''}>
-                <Bot className="mr-2 h-4 w-4" />
-                AI Insights
+            <Button asChild variant="secondary" className="w-full">
+                <Link href={`/analysis/${match.id}`}>
+                    <Bot className="mr-2 h-4 w-4" />
+                    Analyze
+                </Link>
             </Button>
             <Button className="w-full" onClick={() => setPredictionDialogOpen(true)}>
                 <Pencil className="mr-2 h-4 w-4" />
@@ -106,7 +107,6 @@ export default function MatchCard({ match }: MatchCardProps) {
         </CardFooter>
       </Card>
       <PredictionDialog match={match} isOpen={isPredictionDialogOpen} onOpenChange={setPredictionDialogOpen} />
-      <AIInsightDialog match={match} isOpen={isInsightDialogOpen} onOpenChange={setInsightDialogOpen} />
     </>
   );
 }
