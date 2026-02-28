@@ -49,12 +49,12 @@ const transformMatches = (fixtures: any[]): Match[] => {
             league: fixture.league.name,
             leagueId: String(fixture.league.id),
             country: fixture.league.country,
-            // Populate AI data from mock data to enable the feature
-            homeTeamForm: 'W-D-L-W-W', // Placeholder, will be updated by getMatchById
-            awayTeamForm: 'D-W-L-W-L', // Placeholder
-            headToHead: 'In 5 previous meetings, results have been varied.', // Placeholder
-            historicalData: 'Both teams are in the top half of the table.', // Placeholder
-            keyInjuriesAndSuspensions: [], // Placeholder
+            // These will be populated by the getMatchById function later
+            homeTeamForm: 'W-D-L-W-W',
+            awayTeamForm: 'D-W-L-W-L',
+            headToHead: 'No data',
+            historicalData: 'No data',
+            keyInjuriesAndSuspensions: [],
         };
     });
 };
@@ -62,13 +62,11 @@ const transformMatches = (fixtures: any[]): Match[] => {
 
 // Fetches match data from the API-Football endpoint for a given set of leagues.
 export const getMatches = async (leagueIds: string[] = []): Promise<Match[]> => {
-  if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
-    console.warn("API-FOOTBALL key not found or is a placeholder. Falling back to mock data.");
+  if (!API_KEY) {
+    console.warn("API-FOOTBALL key not found. Falling back to mock data.");
     if (leagueIds.length === 0) {
-        // If no leagues are selected, return a subset of default mock matches
         return Promise.resolve(mockMatches.filter(m => ['39', '140'].includes(m.leagueId!)));
     };
-    // Filter mock matches by the selected league IDs
     return Promise.resolve(mockMatches.filter(m => leagueIds.includes(m.leagueId!)));
   }
   
@@ -92,7 +90,9 @@ export const getMatches = async (leagueIds: string[] = []): Promise<Match[]> => 
         const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
 
         if (hasErrors || data.results === 0) {
-            if (data.results > 0) {
+            if (data.results === 0) {
+                // This is not an error, just no fixtures for this query
+            } else {
                  console.error(`API-Football error for endpoint ${endpoint}:`, data.errors);
             }
             return [];
@@ -101,8 +101,8 @@ export const getMatches = async (leagueIds: string[] = []): Promise<Match[]> => 
     };
     
     const leaguePromises = leagueIds.flatMap(leagueId => [
-        fetchFixtures(`league=${leagueId}&last=10`), // Get last 10 finished matches
-        fetchFixtures(`league=${leagueId}&next=10`),  // Get next 10 upcoming matches
+        fetchFixtures(`league=${leagueId}&season=2024&last=10`), // Get last 10 finished matches
+        fetchFixtures(`league=${leagueId}&season=2024&next=10`),  // Get next 10 upcoming matches
     ]);
 
     const allFixturesArrays = await Promise.all(leaguePromises);
@@ -129,7 +129,7 @@ export const getMatches = async (leagueIds: string[] = []): Promise<Match[]> => 
 
 // Fetches all current leagues and groups them by country for the filter component.
 export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]> => {
-    if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
+    if (!API_KEY) {
         console.warn("API key not available, returning mock data for leagues.");
         return Promise.resolve(mockLeaguesGroupedByCountry);
     }
@@ -156,7 +156,7 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
                     name: countryName,
                     flag: item.country.flag,
                     leagues: [],
-                    matchCount: 0 // This can be updated later if needed
+                    matchCount: 0
                 });
             }
 
@@ -178,7 +178,7 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
 
 
 const getTeamSeasonStats = async (teamId: number, leagueId: number, season: number): Promise<TeamSeasonStats | null> => {
-    if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
+    if (!API_KEY) {
         console.warn("API key not available for team stats, returning null.");
         return null;
     }
@@ -221,7 +221,7 @@ const getTeamSeasonStats = async (teamId: number, leagueId: number, season: numb
 
 // Fetches a single match by its ID from the API, then enhances it with detailed stats.
 export const getMatchById = async (id: string): Promise<Match | undefined> => {
-  if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
+  if (!API_KEY) {
       console.warn("API key not available for getMatchById, falling back to mock data.");
       return mockMatches.find(match => match.id === id);
   }

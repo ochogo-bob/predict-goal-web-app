@@ -56,55 +56,6 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
     ],
     matchCount: 0,
   },
-  {
-      name: "Brazil",
-      flag: "https://media.api-sports.io/flags/br.svg",
-      leagues: [
-          { id: "71", name: "Serie A", logo: "https://media.api-sports.io/leagues/71.png", type: "League" },
-          { id: "73", name: "Copa do Brasil", logo: "https://media.api-sports.io/leagues/73.png", type: "Cup" }
-      ],
-      matchCount: 0
-  },
-  {
-      name: "Argentina",
-      flag: "https://media.api-sports.io/flags/ar.svg",
-      leagues: [
-          { id: "128", name: "Liga Profesional Argentina", logo: "https://media.api-sports.io/leagues/128.png", type: "League" }
-      ],
-      matchCount: 0
-  },
-  {
-      name: "Netherlands",
-      flag: "https://media.api-sports.io/flags/nl.svg",
-      leagues: [
-          { id: "88", name: "Eredivisie", logo: "https://media.api-sports.io/leagues/88.png", type: "League" }
-      ],
-      matchCount: 0
-  },
-  {
-      name: "Portugal",
-      flag: "https://media.api-sports.io/flags/pt.svg",
-      leagues: [
-          { id: "94", name: "Primeira Liga", logo: "https://media.api-sports.io/leagues/94.png", type: "League" }
-      ],
-      matchCount: 0
-  },
-  {
-      name: "USA",
-      flag: "https://media.api-sports.io/flags/us.svg",
-      leagues: [
-          { id: "253", name: "Major League Soccer", logo: "https://media.api-sports.io/leagues/253.png", type: "League" }
-      ],
-      matchCount: 0
-  },
-  {
-      name: "Mexico",
-      flag: "https://media.api-sports.io/flags/mx.svg",
-      leagues: [
-          { id: "262", name: "Liga MX", logo: "https://media.api-sports.io/leagues/262.png", type: "League" }
-      ],
-      matchCount: 0
-  },
    {
       name: "International",
       flag: "https://media.api-sports.io/flags/un.svg",
@@ -116,13 +67,21 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
   },
 ];
 
+const teamLogos: Record<string, string> = {
+    'Manchester United': 'https://media.api-sports.io/football/teams/33.png',
+    'Manchester City': 'https://media.api-sports.io/football/teams/50.png',
+    'Liverpool': 'https://media.api-sports.io/football/teams/40.png',
+    'Arsenal': 'https://media.api-sports.io/football/teams/42.png',
+    'Real Madrid': 'https://media.api-sports.io/football/teams/541.png',
+    'Barcelona': 'https://media.api-sports.io/football/teams/529.png',
+    'Juventus': 'https://media.api-sports.io/football/teams/496.png',
+    'Inter Milan': 'https://media.api-sports.io/football/teams/505.png'
+};
 
 const getTeamLogo = (teamName: string) => {
-    // A simple function to generate a consistent placeholder logo URL
-    const seed = teamName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
     return {
-        id: seed,
-        url: `https://picsum.photos/seed/${seed}/100`,
+        id: teamName.replace(/ /g, ''),
+        url: teamLogos[teamName] || `https://ui-avatars.com/api/?name=${teamName.replace(/ /g, '+')}&background=random`,
         hint: 'football club logo'
     };
 };
@@ -157,7 +116,7 @@ export const mockMatches: Match[] = [
     league: 'Premier League',
     leagueId: '39',
     country: 'England',
-    keyInjuriesAndSuspensions: ['Bukayo Saka (Fit)', 'Mohamed Salah (Fit)'],
+    keyInjuriesAndSuspensions: [],
   },
   // La Liga (140)
   {

@@ -23,7 +23,7 @@ export type CountryLeagueData = {
     name: string;
     flag: string | null;
     leagues: LeagueInfo[];
-    matchCount: number; // This can be adapted later if we fetch counts dynamically
+    matchCount: number; 
 };
 
 type FilterProps = {
@@ -56,7 +56,6 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
         }
     }
     
-    // Sort countries alphabetically
     const sortedData = [...data].sort((a,b) => a.name.localeCompare(b.name));
 
     return (

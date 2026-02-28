@@ -30,7 +30,6 @@ function NoMatchesFound({ hasActiveFilters }: { hasActiveFilters: boolean }) {
     );
 }
 
-// A default list of popular leagues to show on first load
 const DEFAULT_LEAGUE_IDS = ['39', '140', '135', '78', '61']; // Premier League, La Liga, Serie A, Bundesliga, Ligue 1
 
 export default function DashboardPage() {
@@ -48,6 +47,14 @@ export default function DashboardPage() {
       setLoadingFilters(true);
       setLoadingMatches(true);
       try {
+        if (!process.env.NEXT_PUBLIC_FOOTBALL_API_KEY) {
+          toast({
+            title: "Displaying Mock Data",
+            description: "Please add your API-Football key to .env.local to see live data.",
+            duration: 8000,
+          });
+        }
+
         const [leagues, initialMatches] = await Promise.all([
           getLeaguesGroupedByCountry(),
           getMatches(DEFAULT_LEAGUE_IDS)
@@ -56,13 +63,20 @@ export default function DashboardPage() {
         setMatches(initialMatches);
       } catch (error) {
         console.error("Failed to load initial dashboard data", error);
+        toast({
+            variant: "destructive",
+            title: "Error Loading Data",
+            description: "Could not load initial dashboard data. Please try refreshing.",
+        });
       } finally {
         setLoadingFilters(false);
         setLoadingMatches(false);
       }
     }
     loadInitialData();
-  }, [toast]);
+  // We only want this to run once on mount.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Refetch matches when selected leagues change
   useEffect(() => {
@@ -84,6 +98,11 @@ export default function DashboardPage() {
         setMatches(fetchedMatches);
       } catch (error) {
         console.error("Failed to fetch matches for selected leagues", error);
+        toast({
+            variant: "destructive",
+            title: "Error Fetching Matches",
+            description: "Could not load matches for the selected leagues.",
+        });
         setMatches([]);
       } finally {
         setLoadingMatches(false);
@@ -93,7 +112,7 @@ export default function DashboardPage() {
   // We disable the lint rule here because we explicitly do not want this to run
   // every time `matches` changes, which would cause an infinite loop.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedLeagues]);
+  }, [selectedLeagues, toast]);
 
   const baseFilteredMatches = useMemo(() => {
     let filtered = matches;
@@ -141,7 +160,7 @@ export default function DashboardPage() {
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [baseFilteredMatches]);
 
-  const hasActiveFilters = searchTerm.length > 0 || selectedLeagues.length > 0;
+  const hasActiveFilters = searchTerm.length > 0 || (selectedLeagues.length > 0 && selectedLeagues.length !== DEFAULT_LEAGUE_IDS.length);
 
   return (
     <div className="container py-8">
@@ -169,7 +188,7 @@ export default function DashboardPage() {
                 <div className="relative md:col-span-2">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
-                        placeholder="Search teams..."
+                        placeholder="Search teams or leagues..."
                         className="pl-10"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -205,8 +224,8 @@ export default function DashboardPage() {
 
             <Tabs defaultValue="upcoming" className="w-full">
               <TabsList>
-                <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
-                <TabsTrigger value="finished">Finished</TabsTrigger>
+                <TabsTrigger value="upcoming">Upcoming ({upcomingMatches.length})</TabsTrigger>
+                <TabsTrigger value="finished">Finished ({finishedMatches.length})</TabsTrigger>
               </TabsList>
               <TabsContent value="upcoming">
                 {loadingMatches ? (
