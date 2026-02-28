@@ -8,10 +8,14 @@ import Logo from './logo';
 import { cn } from '@/lib/utils';
 import { usePathname } from 'next/navigation';
 import { ThemeToggle } from './theme-toggle';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { Menu } from 'lucide-react';
+import React from 'react';
 
 export default function Header() {
   const { user, loading } = useAuth();
   const pathname = usePathname();
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
 
   const navLinks = [
     { href: '/dashboard', label: 'Dashboard' },
@@ -21,15 +25,59 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-14 items-center">
-        <div className="mr-4 hidden md:flex">
+        {/* Mobile menu for logged-in users */}
+        {user && (
+          <div className="md:hidden">
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="mr-2">
+                  <Menu className="h-5 w-5" />
+                  <span className="sr-only">Toggle Menu</span>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-full max-w-xs">
+                <nav className="grid gap-6 text-lg font-medium p-6">
+                  <Link
+                    href="/"
+                    className="flex items-center gap-2 text-lg font-semibold mb-4"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    <Logo />
+                  </Link>
+                  {navLinks.map((link) => (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={cn(
+                        'transition-colors hover:text-foreground',
+                        pathname === link.href ? 'text-foreground' : 'text-muted-foreground'
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  ))}
+                </nav>
+              </SheetContent>
+            </Sheet>
+          </div>
+        )}
+
+        <div className="mr-4 items-center hidden md:flex">
           <Logo />
         </div>
-        <div className="md:hidden">
-          <Logo />
+        
+        {/* This makes sure the logo is centered on mobile when not logged in */}
+        <div className="md:hidden flex-1">
+             <div className="flex justify-center">
+                {!user && <Logo />}
+            </div>
         </div>
 
+
+        {/* Desktop navigation for logged-in users */}
         {user && (
-          <nav className="flex items-center gap-6 text-sm ml-6 hidden md:flex">
+          <nav className="hidden items-center gap-6 text-sm md:flex">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
