@@ -13,6 +13,7 @@ import { isToday, isTomorrow, isWithinInterval, addHours, addDays } from 'date-f
 import CountryLeagueFilter from '@/components/dashboard/country-league-filter';
 import type { CountryLeagueData } from '@/components/dashboard/country-league-filter';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
 
 function NoMatchesFound({ hasActiveFilters }: { hasActiveFilters: boolean }) {
     return (
@@ -34,18 +35,27 @@ const DEFAULT_LEAGUE_IDS = ['39', '140', '135', '78', '61']; // Premier League, 
 
 export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([]);
-  const [countryLeagueData, setCountryLeagueData] = useState<CountryLeagueData>([]);
+  const [countryLeagueData, setCountryLeagueData] = useState<CountryLeagueData[]>([]);
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [loadingFilters, setLoadingFilters] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [timeFilter, setTimeFilter] = useState('all');
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>(DEFAULT_LEAGUE_IDS);
+  const { toast } = useToast();
   
   useEffect(() => {
     async function loadInitialData() {
       setLoadingFilters(true);
       setLoadingMatches(true);
       try {
+        if (!process.env.NEXT_PUBLIC_FOOTBALL_API_KEY || process.env.NEXT_PUBLIC_FOOTBALL_API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
+            toast({
+                title: "Displaying Mock Data",
+                description: "Add an API-Football key to your .env file to see live data.",
+                duration: 5000,
+            });
+        }
+        
         const [leagues, initialMatches] = await Promise.all([
           getLeaguesGroupedByCountry(),
           getMatches(DEFAULT_LEAGUE_IDS)
@@ -60,12 +70,12 @@ export default function DashboardPage() {
       }
     }
     loadInitialData();
-  }, []);
+  }, [toast]);
 
   // Refetch matches when selected leagues change
   useEffect(() => {
-    // We don't refetch for the default leagues on the initial render,
-    // as that's handled by the loadInitialData effect.
+    // This effect should not run on the initial render with default leagues,
+    // as that's handled by loadInitialData.
     const isInitialDefaultSelection = selectedLeagues.length === DEFAULT_LEAGUE_IDS.length && selectedLeagues.every(id => DEFAULT_LEAGUE_IDS.includes(id));
     if (isInitialDefaultSelection && matches.length > 0) {
       return;
@@ -88,6 +98,9 @@ export default function DashboardPage() {
       }
     }
     fetchMatchesForSelection();
+  // We disable the lint rule here because we explicitly do not want this to run
+  // every time `matches` changes, which would cause an infinite loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLeagues]);
 
   const baseFilteredMatches = useMemo(() => {
@@ -127,7 +140,7 @@ export default function DashboardPage() {
         }
     });
 
-    return timeFiltered.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    return timeFiltered.sort((a, b) => new Date(a.date).getTime() - new Date(a.date).getTime());
   }, [baseFilteredMatches, timeFilter]);
 
   const finishedMatches = useMemo(() => {

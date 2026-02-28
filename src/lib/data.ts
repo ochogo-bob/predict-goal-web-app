@@ -1,92 +1,6 @@
 import { Match, TeamSeasonStats } from '@/lib/types';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { addDays, subDays } from 'date-fns';
 import type { CountryLeagueData } from '@/components/dashboard/country-league-filter';
-
-const getTeamLogo = (seed: string) => {
-  const placeholder = PlaceHolderImages.find(p => p.id === seed);
-  return placeholder ? { id: placeholder.id, url: placeholder.imageUrl, hint: placeholder.imageHint } : { id: 'default', url: 'https://picsum.photos/seed/default/100/100', hint: 'football logo' };
-};
-
-const now = new Date();
-
-// This mock data is now used as a fallback if the API fails.
-export const mockMatches: Match[] = [
-  // Premier League
-  {
-    id: 'match-1',
-    homeTeam: { name: 'Manchester United', logo: getTeamLogo('man-utd-logo') },
-    awayTeam: { name: 'Manchester City', logo: getTeamLogo('man-city-logo') },
-    date: addDays(now, 2).toISOString(),
-    status: 'upcoming',
-    homeTeamForm: 'W-D-W-L-W',
-    awayTeamForm: 'W-W-W-D-W',
-    headToHead: 'In the last 10 meetings, Man Utd won 4, Man City won 5, and 1 was a draw.',
-    historicalData: 'Man City are the reigning champions. Man Utd finished 3rd last season.',
-    league: 'Premier League',
-    country: 'England',
-    keyInjuriesAndSuspensions: ['Marcus Rashford (Out)', 'Kevin De Bruyne (Questionable)'],
-  },
-  {
-    id: 'match-2',
-    homeTeam: { name: 'Liverpool', logo: getTeamLogo('liverpool-logo') },
-    awayTeam: { name: 'Arsenal', logo: getTeamLogo('arsenal-logo') },
-    date: addDays(now, 4).toISOString(),
-    status: 'upcoming',
-    homeTeamForm: 'D-W-W-L-D',
-    awayTeamForm: 'W-W-L-W-W',
-    headToHead: 'Liverpool has a strong home record against Arsenal, winning 6 of the last 8 at Anfield.',
-    historicalData: 'Arsenal has the best defense in the league this season, while Liverpool has the best attack.',
-    league: 'Premier League',
-    country: 'England',
-    keyInjuriesAndSuspensions: ['Bukayo Saka (Fit)', 'Mohamed Salah (Fit)'],
-  },
-  // La Liga
-  {
-    id: 'match-3',
-    homeTeam: { name: 'Real Madrid', logo: getTeamLogo('real-madrid-logo') },
-    awayTeam: { name: 'Barcelona', logo: getTeamLogo('barcelona-logo') },
-    date: addDays(now, 3).toISOString(),
-    status: 'upcoming',
-    homeTeamForm: 'W-W-W-W-D',
-    awayTeamForm: 'W-D-W-W-L',
-    headToHead: 'The classic "El Clásico". Real Madrid has won 3 of the last 5 encounters.',
-    historicalData: 'Two of the most successful clubs in football history.',
-    league: 'La Liga',
-    country: 'Spain',
-    keyInjuriesAndSuspensions: ['Jude Bellingham (Suspended)', 'Frenkie de Jong (Out)'],
-  },
-  // Serie A
-  {
-    id: 'match-5',
-    homeTeam: { name: 'Juventus', logo: getTeamLogo('juventus-logo') },
-    awayTeam: { name: 'Inter Milan', logo: getTeamLogo('bayern-munich-logo') }, // using bayern as a placeholder for inter
-    date: addDays(now, 5).toISOString(),
-    status: 'upcoming',
-    homeTeamForm: 'D-L-W-D-W',
-    awayTeamForm: 'W-W-W-W-W',
-    headToHead: 'The "Derby d\'Italia". Inter has been dominant in recent seasons.',
-    historicalData: 'Inter are the current Serie A champions.',
-    league: 'Serie A',
-    country: 'Italy',
-    keyInjuriesAndSuspensions: [],
-  },
-  {
-    id: 'match-4',
-    homeTeam: { name: 'Arsenal', logo: getTeamLogo('arsenal-logo') },
-    awayTeam: { name: 'Manchester United', logo: getTeamLogo('man-utd-logo') },
-    date: subDays(now, 3).toISOString(),
-    status: 'finished',
-    result: { homeScore: 3, awayScore: 1 },
-    homeTeamForm: 'W-W-W-D-W',
-    awayTeamForm: 'L-W-D-W-L',
-    headToHead: 'Matches between these two are often high-scoring.',
-    historicalData: 'A classic Premier League rivalry.',
-    league: 'Premier League',
-    country: 'England',
-    keyInjuriesAndSuspensions: [],
-  },
-];
+import { mockLeaguesGroupedByCountry, mockMatches } from './mock-data';
 
 const API_URL = 'https://v3.football.api-sports.io';
 const API_KEY = process.env.NEXT_PUBLIC_FOOTBALL_API_KEY;
@@ -108,10 +22,6 @@ const mapApiStatus = (apiStatus: string): Match['status'] => {
 const transformMatches = (fixtures: any[]): Match[] => {
     if (!fixtures) return [];
     return fixtures.map((fixture: any) => {
-        const mockMatch = mockMatches.find(m => 
-            m.homeTeam.name === fixture.teams.home.name || 
-            m.awayTeam.name === fixture.teams.away.name
-        );
         return {
             id: String(fixture.fixture.id),
             homeTeam: {
@@ -140,11 +50,11 @@ const transformMatches = (fixtures: any[]): Match[] => {
             leagueId: String(fixture.league.id),
             country: fixture.league.country,
             // Populate AI data from mock data to enable the feature
-            homeTeamForm: mockMatch?.homeTeamForm || 'W-D-L-W-W',
-            awayTeamForm: mockMatch?.awayTeamForm || 'D-W-L-W-L',
-            headToHead: mockMatch?.headToHead || 'In 5 previous meetings, results have been varied.',
-            historicalData: mockMatch?.historicalData || 'Both teams are in the top half of the table.',
-            keyInjuriesAndSuspensions: mockMatch?.keyInjuriesAndSuspensions || [],
+            homeTeamForm: 'W-D-L-W-W', // Placeholder, will be updated by getMatchById
+            awayTeamForm: 'D-W-L-W-L', // Placeholder
+            headToHead: 'In 5 previous meetings, results have been varied.', // Placeholder
+            historicalData: 'Both teams are in the top half of the table.', // Placeholder
+            keyInjuriesAndSuspensions: [], // Placeholder
         };
     });
 };
@@ -154,7 +64,12 @@ const transformMatches = (fixtures: any[]): Match[] => {
 export const getMatches = async (leagueIds: string[]): Promise<Match[]> => {
   if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
     console.warn("API-FOOTBALL key not found or is a placeholder. Falling back to mock data.");
-    return Promise.resolve(mockMatches);
+    if (leagueIds.length === 0) {
+        // If no leagues are selected, return a subset of default mock matches
+        return Promise.resolve(mockMatches.filter(m => ['39', '140'].includes(m.leagueId!)));
+    };
+    // Filter mock matches by the selected league IDs
+    return Promise.resolve(mockMatches.filter(m => leagueIds.includes(m.leagueId!)));
   }
   
   if (leagueIds.length === 0) {
@@ -177,10 +92,8 @@ export const getMatches = async (leagueIds: string[]): Promise<Match[]> => {
         const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
 
         if (hasErrors || data.results === 0) {
-            if (data.results === 0) {
-                // This is common if a league has no matches in the given range, not necessarily an error.
-            } else {
-                console.error(`API-Football error for endpoint ${endpoint}:`, data.errors);
+            if (data.results > 0) {
+                 console.error(`API-Football error for endpoint ${endpoint}:`, data.errors);
             }
             return [];
         }
@@ -203,22 +116,22 @@ export const getMatches = async (leagueIds: string[]): Promise<Match[]> => {
     // Use a Map to remove duplicate fixtures by ID, just in case
     const uniqueFixtures = new Map();
     allFixtures.forEach(fixture => {
-        uniqueFixtures.set(fixture.fixture.id, fixture);
+        if(fixture) uniqueFixtures.set(fixture.fixture.id, fixture);
     });
 
     return transformMatches(Array.from(uniqueFixtures.values()));
 
   } catch (error) {
     console.error("Error fetching or transforming match data:", error);
-    return mockMatches; // Return mock data on any exception
+    return mockMatches.filter(m => leagueIds.includes(m.leagueId!));
   }
 };
 
 // Fetches all current leagues and groups them by country for the filter component.
 export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]> => {
     if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
-        console.warn("API key not available, returning empty array for leagues.");
-        return [];
+        console.warn("API key not available, returning mock data for leagues.");
+        return Promise.resolve(mockLeaguesGroupedByCountry);
     }
     try {
         const response = await fetch(`${API_URL}/leagues?current=true`, {
@@ -226,12 +139,12 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
         });
         if (!response.ok) {
             console.error(`Failed to fetch leagues, status: ${response.status}`);
-            return [];
+            return mockLeaguesGroupedByCountry;
         }
         const data = await response.json();
-        if ((data.errors && Object.keys(data.errors).length > 0) || data.results === 0) {
+        if ((data.errors && Object.keys(data.errors).length > 0 && !Array.isArray(data.errors)) || (Array.isArray(data.errors) && data.errors.length > 0) || data.results === 0) {
             console.error('API error fetching leagues:', data.errors);
-            return [];
+            return mockLeaguesGroupedByCountry;
         }
 
         const countryMap = new Map<string, CountryLeagueData>();
@@ -259,7 +172,7 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
 
     } catch (error) {
         console.error("Error fetching leagues for filter:", error);
-        return [];
+        return mockLeaguesGroupedByCountry;
     }
 };
 
