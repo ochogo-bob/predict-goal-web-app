@@ -7,13 +7,14 @@ import { Match } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import MatchCardSkeleton from '@/components/dashboard/match-card-skeleton';
 import { Input } from '@/components/ui/input';
-import { Search } from 'lucide-react';
+import { BarChart, Search } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isToday, isTomorrow, isWithinInterval, addHours, addDays } from 'date-fns';
 import CountryLeagueFilter from '@/components/dashboard/country-league-filter';
 import type { CountryLeagueData } from '@/components/dashboard/country-league-filter';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
 
 function NoMatchesFound({ hasActiveFilters }: { hasActiveFilters: boolean }) {
     return (
@@ -40,6 +41,7 @@ export default function DashboardPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [timeFilter, setTimeFilter] = useState('all');
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>(DEFAULT_LEAGUE_IDS);
+  const [dataSource, setDataSource] = useState<string>('');
   const { toast } = useToast();
   const isInitialMount = useRef(true);
   
@@ -48,7 +50,7 @@ export default function DashboardPage() {
       setLoadingFilters(true);
       setLoadingMatches(true);
       try {
-        const [leagues, initialMatches] = await Promise.all([
+        const [leagues, initialMatchData] = await Promise.all([
           getLeaguesGroupedByCountry(),
           getMatches(DEFAULT_LEAGUE_IDS)
         ]);
@@ -57,12 +59,13 @@ export default function DashboardPage() {
             toast({
                 variant: "destructive",
                 title: "Live Data API Error",
-                description: "Could not fetch live league data. Displaying mock data instead. Please check your API key.",
+                description: "Could not fetch live league data. Displaying mock data instead.",
             });
         }
         
         setCountryLeagueData(leagues);
-        setMatches(initialMatches);
+        setMatches(initialMatchData.matches);
+        setDataSource(initialMatchData.source);
 
       } catch (error) {
         console.error("Failed to load initial dashboard data", error);
@@ -77,14 +80,10 @@ export default function DashboardPage() {
       }
     }
     loadInitialData();
-  // We only want this to run once on mount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Refetch matches when selected leagues change
   useEffect(() => {
-    // This ref prevents this effect from running on the initial component mount,
-    // as the initial data is already fetched by the `loadInitialData` effect.
     if (isInitialMount.current) {
       isInitialMount.current = false;
       return;
@@ -97,8 +96,9 @@ export default function DashboardPage() {
       }
       setLoadingMatches(true);
       try {
-        const fetchedMatches = await getMatches(selectedLeagues);
+        const { matches: fetchedMatches, source } = await getMatches(selectedLeagues);
         setMatches(fetchedMatches);
+        setDataSource(source);
       } catch (error) {
         console.error("Failed to fetch matches for selected leagues", error);
         toast({
@@ -114,7 +114,6 @@ export default function DashboardPage() {
     
     fetchMatchesForSelection();
   
-  // We only want this effect to run when the user changes their league selection.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLeagues]);
 
@@ -138,21 +137,14 @@ export default function DashboardPage() {
     const upcoming = baseFilteredMatches.filter(m => m.status === 'upcoming' || m.status === 'live');
 
     const timeFiltered = upcoming.filter(match => {
-        if (timeFilter === 'all') {
-          return true;
-        }
+        if (timeFilter === 'all') return true;
         const matchDate = new Date(match.date);
         switch (timeFilter) {
-            case 'today':
-                return isToday(matchDate);
-            case 'tomorrow':
-                return isTomorrow(matchDate);
-            case 'next48hrs':
-                return isWithinInterval(matchDate, { start: now, end: addHours(now, 48) });
-            case 'nextWeek':
-                 return isWithinInterval(matchDate, { start: now, end: addDays(now, 7) });
-            default:
-                return true;
+            case 'today': return isToday(matchDate);
+            case 'tomorrow': return isTomorrow(matchDate);
+            case 'next48hrs': return isWithinInterval(matchDate, { start: now, end: addHours(now, 48) });
+            case 'nextWeek': return isWithinInterval(matchDate, { start: now, end: addDays(now, 7) });
+            default: return true;
         }
     });
 
@@ -187,7 +179,15 @@ export default function DashboardPage() {
 
         <main>
           <div className="flex flex-col space-y-6">
-            <h1 className="text-3xl font-headline font-bold">Matches</h1>
+            <div className="flex justify-between items-center">
+              <h1 className="text-3xl font-headline font-bold">Matches</h1>
+              {dataSource && (
+                <Badge variant="secondary" className="flex items-center gap-2">
+                  <BarChart className="h-3 w-3" />
+                  Data Source: {dataSource}
+                </Badge>
+              )}
+            </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 border rounded-lg bg-card">
                 <div className="relative md:col-span-2">
