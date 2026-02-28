@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Match } from '@/lib/types';
 import { useState, useEffect } from 'react';
-import { Loader2, Bot } from 'lucide-react';
+import { Loader2, Bot, BrainCircuit } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { getAIInsights } from '@/lib/actions';
 import { GenerateMatchInsightsOutput } from '@/ai/insights-schema';
@@ -116,16 +116,35 @@ export default function AIInsightDialog({ match, isOpen, onOpenChange }: AIInsig
                 </div>
               </div>
               
-              <div className="flex justify-between items-center bg-secondary/50 p-3 rounded-lg">
-                  <div className="space-y-1">
+              <div className="grid grid-cols-2 gap-4">
+                  <div className="flex flex-col space-y-2 bg-secondary/50 p-3 rounded-lg">
                       <p className="text-sm text-muted-foreground">Predicted Outcome</p>
                       <p className="font-bold text-lg font-headline">{insights.predictedOutcome}</p>
                   </div>
-                  <div className="space-y-1 text-right">
+                   <div className="flex flex-col space-y-2 bg-secondary/50 p-3 rounded-lg text-right">
                       <p className="text-sm text-muted-foreground">Confidence</p>
-                      <Badge variant="outline" className={getConfidenceColor(insights.confidenceLevel)}>{insights.confidenceLevel}</Badge>
+                       <div className="flex justify-end">
+                        <Badge variant="outline" className={getConfidenceColor(insights.confidenceLevel)}>{insights.confidenceLevel}</Badge>
+                       </div>
                   </div>
               </div>
+                
+              {insights.difficultyScore && (
+                 <div className="flex justify-between items-center bg-secondary/50 p-3 rounded-lg">
+                    <div className="flex items-center gap-2">
+                        <BrainCircuit className="w-5 h-5 text-muted-foreground" />
+                        <p className="text-sm font-medium">Prediction Difficulty</p>
+                    </div>
+                    <p className="font-bold text-lg font-headline">{insights.difficultyScore} / 10</p>
+                </div>
+              )}
+                
+              {insights.valueBet && (
+                <div className="bg-accent/10 border border-accent/20 p-3 rounded-lg">
+                    <p className="text-sm font-bold text-accent-foreground mb-1">Value Bet</p>
+                    <p className="text-xs text-accent-foreground/80">{insights.valueBet}</p>
+                </div>
+              )}
 
               <div>
                 <h3 className="font-semibold font-headline mb-2">Key Insights</h3>

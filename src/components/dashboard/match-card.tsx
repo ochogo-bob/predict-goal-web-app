@@ -10,6 +10,7 @@ import { useState } from 'react';
 import PredictionDialog from './prediction-dialog';
 import AIInsightDialog from './ai-insight-dialog';
 import { Badge } from '../ui/badge';
+import Link from 'next/link';
 
 type MatchCardProps = {
   match: Match;
@@ -72,16 +73,17 @@ export default function MatchCard({ match }: MatchCardProps) {
                 <Bot className="mr-2 h-4 w-4" />
                 AI Insights
             </Button>
-            {match.status === 'upcoming' && (
+            {match.status === 'upcoming' ? (
                 <Button className="w-full" onClick={() => setPredictionDialogOpen(true)}>
                     <Pencil className="mr-2 h-4 w-4" />
                     Predict
                 </Button>
-            )}
-             {match.status !== 'upcoming' && (
-                <Button className="w-full" variant="outline" disabled>
-                    <Info className="mr-2 h-4 w-4" />
-                    Details
+            ) : (
+                <Button asChild className="w-full">
+                    <Link href={`/analysis/${match.id}`}>
+                        <Info className="mr-2 h-4 w-4" />
+                        Analysis
+                    </Link>
                 </Button>
             )}
         </CardFooter>

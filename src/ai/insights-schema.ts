@@ -44,5 +44,14 @@ export const GenerateMatchInsightsOutputSchema = z.object({
   confidenceLevel: z
     .enum(['High', 'Medium', 'Low'])
     .describe('The confidence level of the prediction.'),
+  difficultyScore: z
+    .number()
+    .min(1)
+    .max(10)
+    .describe('A numerical score from 1 (very easy) to 10 (very hard) indicating how difficult the match is to predict.'),
+  valueBet: z
+    .string()
+    .optional()
+    .describe('A brief recommendation for a potential "value bet" if one exists, e.g., "Draw has good odds".'),
 });
 export type GenerateMatchInsightsOutput = z.infer<typeof GenerateMatchInsightsOutputSchema>;

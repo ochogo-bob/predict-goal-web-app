@@ -25,6 +25,7 @@ export interface Match {
   awayTeamForm: string;
   headToHead: string; // e.g., "5 wins for Home, 3 for Away, 2 Draws"
   historicalData: string; // Other relevant stats
+  keyInjuriesAndSuspensions: string[]; // New field for detailed analysis
 }
 
 export interface Prediction {
