@@ -10,10 +10,10 @@ import { getCachedInsight, cacheInsight, getNoteForMatch, saveNoteForMatch } fro
 import { useFirebase } from '@/firebase/provider';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Calendar, Clock, Trophy, Bot, Swords, BrainCircuit, ShieldAlert, FileText } from 'lucide-react';
+import { Loader2, Calendar, Trophy, Bot, Swords, ShieldAlert, FileText, BarChart2, TrendingUp, Target } from 'lucide-react';
 import Image from 'next/image';
 import { format } from 'date-fns';
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import ProbabilityChart from '@/components/dashboard/probability-chart';
@@ -22,6 +22,20 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+// Placeholder data for stats not yet available from the API
+const comparativeStats = [
+  { stat: 'Possession (avg)', home: '58%', away: '62%' },
+  { stat: 'Shots on Target (avg)', home: 5.2, away: 6.1 },
+  { stat: 'Clean Sheets (%)', home: '30%', away: '35%' },
+  { stat: 'BTTS (%)', home: '65%', away: '70%' },
+];
+
+const goalsScored = {
+  home: 2.1,
+  away: 2.4
+};
 
 export default function MatchAnalysisPage() {
   const params = useParams();
@@ -47,22 +61,23 @@ export default function MatchAnalysisPage() {
         const matchData = await getMatchById(matchId);
         if (matchData) {
           setMatch(matchData);
-          // Fetch insights after getting match data
           const cached = await getCachedInsight(db, matchData.id);
           if (cached) {
             setInsights(cached);
           } else {
-            const insightResult = await getAIInsights({
-              homeTeamName: matchData.homeTeam.name,
-              awayTeamName: matchData.awayTeam.name,
-              matchDate: new Date(matchData.date).toISOString().split('T')[0],
-              homeTeamForm: matchData.homeTeamForm,
-              awayTeamForm: matchData.awayTeamForm,
-              headToHeadRecords: matchData.headToHead,
-              historicalMatchData: matchData.historicalData,
-            });
-            setInsights(insightResult);
-            await cacheInsight(db, matchData.id, insightResult);
+            if (matchData.status !== 'finished') {
+              const insightResult = await getAIInsights({
+                homeTeamName: matchData.homeTeam.name,
+                awayTeamName: matchData.awayTeam.name,
+                matchDate: new Date(matchData.date).toISOString().split('T')[0],
+                homeTeamForm: matchData.homeTeamForm,
+                awayTeamForm: matchData.awayTeamForm,
+                headToHeadRecords: matchData.headToHead,
+                historicalMatchData: matchData.historicalData,
+              });
+              setInsights(insightResult);
+              await cacheInsight(db, matchData.id, insightResult);
+            }
           }
         }
       } catch (error) {
@@ -85,9 +100,7 @@ export default function MatchAnalysisPage() {
         const fetchNote = async () => {
             setNoteLoading(true);
             const existingNote = await getNoteForMatch(db, user.uid, matchId as string);
-            if (existingNote) {
-                setNote(existingNote);
-            }
+            setNote(existingNote ?? '');
             setNoteLoading(false);
         };
         fetchNote();
@@ -116,9 +129,15 @@ export default function MatchAnalysisPage() {
 
   if (loading) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="ml-4">Loading Analysis...</p>
+      <div className="container py-8 space-y-8">
+        <Skeleton className="h-24 w-full" />
+        <div className="grid md:grid-cols-3 gap-8">
+          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-96 w-full" />
+        </div>
+        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-48 w-full" />
       </div>
     );
   }
@@ -136,9 +155,9 @@ export default function MatchAnalysisPage() {
   }
 
   return (
-    <div className="container py-8">
+    <div className="container py-8 space-y-8">
       {/* Header */}
-      <Card className="mb-8">
+      <Card>
         <CardContent className="p-6">
             <div className="flex justify-between items-center">
                 <div className="flex items-center gap-4 w-1/3">
@@ -146,7 +165,7 @@ export default function MatchAnalysisPage() {
                     <h2 className="text-2xl font-headline font-bold truncate">{match.homeTeam.name}</h2>
                 </div>
 
-                <div className="flex-grow text-center">
+                <div className="flex-grow text-center px-4">
                     {match.status === 'finished' && match.result ? (
                         <>
                          <p className="text-5xl font-bold font-headline">{match.result.homeScore} - {match.result.awayScore}</p>
@@ -175,20 +194,74 @@ export default function MatchAnalysisPage() {
       </Card>
       
       {/* Analysis Grid */}
-      <div className="grid md:grid-cols-3 gap-8">
-        {/* Main Column */}
-        <div className="md:col-span-2 space-y-8">
-          {insights ? (
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+        {/* Column 1 */}
+        <div className="space-y-8">
+            <Card>
+                <CardHeader><CardTitle className="font-headline flex items-center gap-2"><TrendingUp />Form Guide</CardTitle></CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="flex justify-between items-center">
+                        <span className="text-sm font-medium">{match.homeTeam.name}</span>
+                        <FormGuide form={match.homeTeamForm} />
+                    </div>
+                     <div className="flex justify-between items-center">
+                        <span className="text-sm font-medium">{match.awayTeam.name}</span>
+                        <FormGuide form={match.awayTeamForm} />
+                    </div>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader><CardTitle className="font-headline flex items-center gap-2"><Target />Goals Scored (Avg)</CardTitle></CardHeader>
+                <CardContent className="flex justify-around items-center pt-4">
+                    <div className='text-center'>
+                      <p className='text-3xl font-bold'>{goalsScored.home}</p>
+                      <p className='text-sm text-muted-foreground'>{match.homeTeam.name}</p>
+                    </div>
+                     <div className='text-center'>
+                      <p className='text-3xl font-bold'>{goalsScored.away}</p>
+                      <p className='text-sm text-muted-foreground'>{match.awayTeam.name}</p>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+
+        {/* Column 2 */}
+        <div className="space-y-8">
              <Card>
+                <CardHeader><CardTitle className="font-headline flex items-center gap-2"><Swords />Head-to-Head</CardTitle></CardHeader>
+                <CardContent>
+                    <p className="text-sm text-muted-foreground">{match.headToHead}</p>
+                </CardContent>
+            </Card>
+             <Card>
+                <CardHeader><CardTitle className="font-headline flex items-center gap-2"><ShieldAlert/>Key Absences</CardTitle></CardHeader>
+                <CardContent>
+                   {match.keyInjuriesAndSuspensions.length > 0 ? (
+                     <ul className="space-y-2 text-sm text-muted-foreground">
+                        {match.keyInjuriesAndSuspensions.map((player, i) => (
+                            <li key={i} className="flex items-center gap-2">
+                                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground" />
+                                {player}
+                            </li>
+                        ))}
+                     </ul>
+                   ) : (
+                     <p className="text-sm text-muted-foreground">No significant injuries or suspensions reported for either team.</p>
+                   )}
+                </CardContent>
+            </Card>
+        </div>
+
+        {/* Column 3 */}
+        <div className="md:col-span-2 lg:col-span-1 lg:row-span-2">
+          {insights ? (
+             <Card className="h-full">
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2 font-headline"><Bot className="text-accent"/>AI Analysis</CardTitle>
+                    <CardTitle className="font-headline flex items-center gap-2"><Bot className="text-accent"/>AI Insights</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div>
-                        <h3 className="font-semibold mb-2">Outcome Probability</h3>
-                        <div className="h-60">
-                         <ProbabilityChart homeWin={insights.homeWinProbability} draw={insights.drawProbability} awayWin={insights.awayWinProbability} homeTeamName={match.homeTeam.name} awayTeamName={match.awayTeam.name} />
-                        </div>
+                    <div className="h-48">
+                        <ProbabilityChart homeWin={insights.homeWinProbability} draw={insights.drawProbability} awayWin={insights.awayWinProbability} homeTeamName={match.homeTeam.name} awayTeamName={match.awayTeam.name} />
                     </div>
                     <Separator />
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
@@ -212,7 +285,7 @@ export default function MatchAnalysisPage() {
                         </div>
                     )}
                      <div>
-                        <h3 className="font-semibold mb-2">Analyst Summary</h3>
+                        <h3 className="font-semibold mb-2">Key Factors</h3>
                         <p className="text-sm text-muted-foreground bg-secondary/30 p-4 rounded-md border border-border">
                          {insights.insights}
                         </p>
@@ -220,77 +293,73 @@ export default function MatchAnalysisPage() {
                 </CardContent>
             </Card>
           ) : (
-            <Card>
-                 <CardHeader><CardTitle>AI Analysis</CardTitle></CardHeader>
-                 <CardContent className="flex items-center justify-center h-60">
+            <Card className="h-full">
+                 <CardHeader>
+                    <CardTitle className="font-headline flex items-center gap-2"><Bot className="text-accent"/>AI Insights</CardTitle>
+                 </CardHeader>
+                 <CardContent className="flex flex-col items-center justify-center h-full">
                     <Loader2 className="h-6 w-6 animate-spin" />
-                    <p className="ml-2 text-muted-foreground">Generating Insights...</p>
+                    <p className="mt-2 text-muted-foreground">Generating Insights...</p>
                  </CardContent>
             </Card>
           )}
         </div>
-
-        {/* Side Column */}
-        <div className="space-y-8">
-            <Card>
-                <CardHeader><CardTitle className="font-headline">Form Guide</CardTitle></CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="flex justify-between items-center">
-                        <span className="text-sm font-medium">{match.homeTeam.name}</span>
-                        <FormGuide form={match.homeTeamForm} />
-                    </div>
-                     <div className="flex justify-between items-center">
-                        <span className="text-sm font-medium">{match.awayTeam.name}</span>
-                        <FormGuide form={match.awayTeamForm} />
-                    </div>
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader><CardTitle className="font-headline flex items-center gap-2"><Swords />Head-to-Head</CardTitle></CardHeader>
-                <CardContent>
-                    <p className="text-sm text-muted-foreground">{match.headToHead}</p>
-                </CardContent>
-            </Card>
-             <Card>
-                <CardHeader><CardTitle className="font-headline flex items-center gap-2"><ShieldAlert/>Key Absences</CardTitle></CardHeader>
-                <CardContent>
-                   {match.keyInjuriesAndSuspensions.length > 0 ? (
-                     <ul className="space-y-2 text-sm text-muted-foreground">
-                        {match.keyInjuriesAndSuspensions.map((player, i) => (
-                            <li key={i} className="flex items-center gap-2">
-                                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground" />
-                                {player}
-                            </li>
-                        ))}
-                     </ul>
-                   ) : (
-                     <p className="text-sm text-muted-foreground">No significant injuries or suspensions reported for either team.</p>
-                   )}
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader><CardTitle className="font-headline flex items-center gap-2"><FileText /> My Notes</CardTitle></CardHeader>
-                <CardContent>
-                    {isNoteLoading ? (
-                    <Skeleton className="h-24 w-full" />
-                    ) : (
-                    <Textarea
-                        placeholder="Add your personal analysis notes here..."
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                        className="min-h-[100px]"
-                    />
-                    )}
-                </CardContent>
-                <CardFooter>
-                    <Button onClick={handleSaveNote} disabled={isNoteSaving || isNoteLoading} className="w-full">
-                        {isNoteSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Save Note
-                    </Button>
-                </CardFooter>
-            </Card>
-        </div>
       </div>
+
+       {/* Comparative Stats */}
+       <Card>
+            <CardHeader>
+                <CardTitle className="font-headline flex items-center gap-2">
+                    <BarChart2 /> Comparative Statistics
+                </CardTitle>
+                <CardDescription>
+                    Comparing team performance based on season averages.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Stat</TableHead>
+                            <TableHead className="text-right">{match.homeTeam.name}</TableHead>
+                            <TableHead className="text-right">{match.awayTeam.name}</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {comparativeStats.map((item) => (
+                            <TableRow key={item.stat}>
+                                <TableCell className="font-medium">{item.stat}</TableCell>
+                                <TableCell className="text-right">{item.home}</TableCell>
+                                <TableCell className="text-right">{item.away}</TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </CardContent>
+        </Card>
+
+      {/* User Notes */}
+        <Card>
+            <CardHeader><CardTitle className="font-headline flex items-center gap-2"><FileText /> My Notes</CardTitle></CardHeader>
+            <CardContent>
+                {isNoteLoading ? (
+                <Skeleton className="h-24 w-full" />
+                ) : (
+                <Textarea
+                    placeholder="Add your personal analysis notes here..."
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="min-h-[100px]"
+                />
+                )}
+            </CardContent>
+            <CardFooter>
+                <Button onClick={handleSaveNote} disabled={isNoteSaving || isNoteLoading} className="ml-auto">
+                    {isNoteSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Save Note
+                </Button>
+            </CardFooter>
+        </Card>
     </div>
   );
 }
