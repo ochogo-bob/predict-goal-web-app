@@ -11,6 +11,8 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
     leagues: [
       { id: "39", name: "Premier League", logo: "https://media.api-sports.io/leagues/39.png", type: "League" },
       { id: "45", name: "FA Cup", logo: "https://media.api-sports.io/leagues/45.png", type: "Cup" },
+      { id: "40", name: "Championship", logo: "https://media.api-sports.io/leagues/40.png", type: "League" },
+      { id: "48", name: "League Cup", logo: "https://media.api-sports.io/leagues/48.png", type: "Cup" },
     ],
     matchCount: 0,
   },
@@ -19,6 +21,7 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
     flag: "https://media.api-sports.io/flags/es.svg",
     leagues: [
       { id: "140", name: "La Liga", logo: "https://media.api-sports.io/leagues/140.png", type: "League" },
+      { id: "141", name: "Segunda División", logo: "https://media.api-sports.io/leagues/141.png", type: "League" },
       { id: "143", name: "Copa del Rey", logo: "https://media.api-sports.io/leagues/143.png", type: "Cup" },
     ],
     matchCount: 0,
@@ -28,14 +31,18 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
     flag: "https://media.api-sports.io/flags/it.svg",
     leagues: [
       { id: "135", name: "Serie A", logo: "https://media.api-sports.io/leagues/135.png", type: "League" },
+      { id: "136", name: "Serie B", logo: "https://media.api-sports.io/leagues/136.png", type: "League" },
+      { id: "137", name: "Coppa Italia", logo: "https://media.api-sports.io/leagues/137.png", type: "Cup" },
     ],
     matchCount: 0,
   },
-    {
+  {
     name: "Germany",
     flag: "https://media.api-sports.io/flags/de.svg",
     leagues: [
       { id: "78", name: "Bundesliga", logo: "https://media.api-sports.io/leagues/78.png", type: "League" },
+      { id: "79", name: "2. Bundesliga", logo: "https://media.api-sports.io/leagues/79.png", type: "League" },
+      { id: "81", name: "DFB Pokal", logo: "https://media.api-sports.io/leagues/81.png", type: "Cup" },
     ],
     matchCount: 0,
   },
@@ -44,8 +51,68 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
     flag: "https://media.api-sports.io/flags/fr.svg",
     leagues: [
       { id: "61", name: "Ligue 1", logo: "https://media.api-sports.io/leagues/61.png", type: "League" },
+      { id: "62", name: "Ligue 2", logo: "https://media.api-sports.io/leagues/62.png", type: "League" },
+      { id: "65", name: "Coupe de France", logo: "https://media.api-sports.io/leagues/65.png", type: "Cup" },
     ],
     matchCount: 0,
+  },
+  {
+      name: "Brazil",
+      flag: "https://media.api-sports.io/flags/br.svg",
+      leagues: [
+          { id: "71", name: "Serie A", logo: "https://media.api-sports.io/leagues/71.png", type: "League" },
+          { id: "73", name: "Copa do Brasil", logo: "https://media.api-sports.io/leagues/73.png", type: "Cup" }
+      ],
+      matchCount: 0
+  },
+  {
+      name: "Argentina",
+      flag: "https://media.api-sports.io/flags/ar.svg",
+      leagues: [
+          { id: "128", name: "Liga Profesional Argentina", logo: "https://media.api-sports.io/leagues/128.png", type: "League" }
+      ],
+      matchCount: 0
+  },
+  {
+      name: "Netherlands",
+      flag: "https://media.api-sports.io/flags/nl.svg",
+      leagues: [
+          { id: "88", name: "Eredivisie", logo: "https://media.api-sports.io/leagues/88.png", type: "League" }
+      ],
+      matchCount: 0
+  },
+  {
+      name: "Portugal",
+      flag: "https://media.api-sports.io/flags/pt.svg",
+      leagues: [
+          { id: "94", name: "Primeira Liga", logo: "https://media.api-sports.io/leagues/94.png", type: "League" }
+      ],
+      matchCount: 0
+  },
+  {
+      name: "USA",
+      flag: "https://media.api-sports.io/flags/us.svg",
+      leagues: [
+          { id: "253", name: "Major League Soccer", logo: "https://media.api-sports.io/leagues/253.png", type: "League" }
+      ],
+      matchCount: 0
+  },
+  {
+      name: "Mexico",
+      flag: "https://media.api-sports.io/flags/mx.svg",
+      leagues: [
+          { id: "262", name: "Liga MX", logo: "https://media.api-sports.io/leagues/262.png", type: "League" }
+      ],
+      matchCount: 0
+  },
+   {
+      name: "International",
+      flag: "https://media.api-sports.io/flags/un.svg",
+      leagues: [
+          { id: "2", name: "UEFA Champions League", logo: "https://media.api-sports.io/leagues/2.png", type: "Cup" },
+          { id: "3", name: "UEFA Europa League", logo: "https://media.api-sports.io/leagues/3.png", type: "Cup" }
+      ],
+      matchCount: 0
   },
 ];
 
