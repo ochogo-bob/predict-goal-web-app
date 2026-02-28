@@ -100,3 +100,44 @@ export const cacheInsight = async (db: Firestore, matchId: string, insight: Gene
         // Don't throw, caching failure is not critical
     }
 };
+
+export const getNoteForMatch = async (db: Firestore, userId: string, matchId: string): Promise<string | null> => {
+    const noteRef = doc(db, 'users', userId, 'notes', matchId);
+    try {
+        const docSnap = await getDoc(noteRef);
+        if (docSnap.exists()) {
+            return docSnap.data().content;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error fetching note:", error);
+        return null; // Don't block UI for note fetching errors
+    }
+};
+
+export const saveNoteForMatch = async (db: Firestore, userId: string, matchId: string, content: string) => {
+    const noteRef = doc(db, 'users', userId, 'notes', matchId);
+    const docSnap = await getDoc(noteRef);
+
+    try {
+        if (docSnap.exists()) {
+            // Update existing note
+             await setDoc(noteRef, {
+                content,
+                updatedAt: serverTimestamp(),
+            }, { merge: true });
+        } else {
+            // Create new note
+            await setDoc(noteRef, {
+                userId,
+                matchId,
+                content,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            });
+        }
+    } catch (error) {
+        console.error("Error saving note:", error);
+        throw new Error("Failed to save note.");
+    }
+};

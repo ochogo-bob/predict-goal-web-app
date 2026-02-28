@@ -40,6 +40,13 @@ service cloud.firestore {
       
       // Users cannot delete their own profile.
       allow delete: if false;
+
+      match /notes/{matchId} {
+        // Users can read, create, and update their own notes.
+        allow read, write: if isOwner(userId);
+        // Notes cannot be deleted through the client.
+        allow delete: if false;
+      }
     }
     
     match /predictions/{predictionId} {

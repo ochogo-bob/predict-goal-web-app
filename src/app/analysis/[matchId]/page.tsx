@@ -6,19 +6,22 @@ import { getMatchById } from '@/lib/data';
 import { Match } from '@/lib/types';
 import { GenerateMatchInsightsOutput } from '@/ai/insights-schema';
 import { getAIInsights } from '@/lib/actions';
-import { getCachedInsight, cacheInsight } from '@/lib/firebase-actions';
+import { getCachedInsight, cacheInsight, getNoteForMatch, saveNoteForMatch } from '@/lib/firebase-actions';
 import { useFirebase } from '@/firebase/provider';
+import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Calendar, Clock, Trophy, Bot, Swords, BrainCircuit, ShieldAlert } from 'lucide-react';
+import { Loader2, Calendar, Clock, Trophy, Bot, Swords, BrainCircuit, ShieldAlert, FileText } from 'lucide-react';
 import Image from 'next/image';
 import { format } from 'date-fns';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import ProbabilityChart from '@/components/dashboard/probability-chart';
 import FormGuide from '@/components/analysis/form-guide';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { Textarea } from '@/components/ui/textarea';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function MatchAnalysisPage() {
   const params = useParams();
@@ -27,8 +30,12 @@ export default function MatchAnalysisPage() {
   const [match, setMatch] = useState<Match | null>(null);
   const [insights, setInsights] = useState<GenerateMatchInsightsOutput | null>(null);
   const [loading, setLoading] = useState(true);
+  const [note, setNote] = useState('');
+  const [isNoteLoading, setNoteLoading] = useState(true);
+  const [isNoteSaving, setNoteSaving] = useState(false);
   
   const { db } = useFirebase();
+  const { user } = useAuth();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -72,6 +79,40 @@ export default function MatchAnalysisPage() {
 
     fetchData();
   }, [matchId, db, toast]);
+
+  useEffect(() => {
+    if (user && db && matchId) {
+        const fetchNote = async () => {
+            setNoteLoading(true);
+            const existingNote = await getNoteForMatch(db, user.uid, matchId as string);
+            if (existingNote) {
+                setNote(existingNote);
+            }
+            setNoteLoading(false);
+        };
+        fetchNote();
+    }
+  }, [user, db, matchId]);
+
+  const handleSaveNote = async () => {
+    if (!user) return;
+    setNoteSaving(true);
+    try {
+        await saveNoteForMatch(db, user.uid, matchId as string, note);
+        toast({
+            title: 'Note Saved',
+            description: 'Your personal analysis notes have been saved.',
+        });
+    } catch (error) {
+        toast({
+            variant: 'destructive',
+            title: 'Error Saving Note',
+            description: 'Could not save your notes. Please try again.',
+        });
+    } finally {
+        setNoteSaving(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -226,6 +267,27 @@ export default function MatchAnalysisPage() {
                      <p className="text-sm text-muted-foreground">No significant injuries or suspensions reported for either team.</p>
                    )}
                 </CardContent>
+            </Card>
+            <Card>
+                <CardHeader><CardTitle className="font-headline flex items-center gap-2"><FileText /> My Notes</CardTitle></CardHeader>
+                <CardContent>
+                    {isNoteLoading ? (
+                    <Skeleton className="h-24 w-full" />
+                    ) : (
+                    <Textarea
+                        placeholder="Add your personal analysis notes here..."
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                        className="min-h-[100px]"
+                    />
+                    )}
+                </CardContent>
+                <CardFooter>
+                    <Button onClick={handleSaveNote} disabled={isNoteSaving || isNoteLoading} className="w-full">
+                        {isNoteSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Note
+                    </Button>
+                </CardFooter>
             </Card>
         </div>
       </div>

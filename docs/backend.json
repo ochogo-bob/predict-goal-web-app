@@ -87,6 +87,19 @@
         "confidenceLevel": { "type": "string", "enum": ["High", "Medium", "Low"] }
       },
       "required": ["insights", "homeWinProbability", "drawProbability", "awayWinProbability", "predictedOutcome", "confidenceLevel"]
+    },
+    "AnalysisNote": {
+      "title": "Analysis Note",
+      "description": "A user's personal notes for a specific match analysis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "matchId": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "matchId", "content", "createdAt", "updatedAt"]
     }
   },
   "auth": {
@@ -101,6 +114,12 @@
         "$ref": "#/entities/UserProfile"
       },
       "description": "Stores user profile information."
+    },
+    "/users/{userId}/notes/{matchId}": {
+      "schema": {
+        "$ref": "#/entities/AnalysisNote"
+      },
+      "description": "Stores user-specific notes for a given match."
     },
     "/predictions": {
       "schema": {
