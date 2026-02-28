@@ -55,11 +55,12 @@ export default function PredictionsPage() {
         setLoading(true);
         
         try {
-          const [fetchedMatches, predictionSnapshot] = await Promise.all([
+          const [matchData, predictionSnapshot] = await Promise.all([
             getMatches(),
             getDocs(query(collection(db, 'predictions'), where('userId', '==', user.uid)))
           ]);
           
+          const fetchedMatches = matchData.matches;
           setMatches(fetchedMatches);
           
           const userPredictions = predictionSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Prediction));
