@@ -61,7 +61,7 @@ const transformMatches = (fixtures: any[]): Match[] => {
 
 
 // Fetches match data from the API-Football endpoint for a given set of leagues.
-export const getMatches = async (leagueIds: string[]): Promise<Match[]> => {
+export const getMatches = async (leagueIds: string[] = []): Promise<Match[]> => {
   if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
     console.warn("API-FOOTBALL key not found or is a placeholder. Falling back to mock data.");
     if (leagueIds.length === 0) {
