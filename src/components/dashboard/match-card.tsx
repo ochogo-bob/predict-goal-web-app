@@ -4,7 +4,7 @@ import { Match } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { Calendar, Clock, Swords, Bot, Pencil, Trophy, Info } from 'lucide-react';
+import { Calendar, Clock, Swords, Bot, Pencil, Trophy } from 'lucide-react';
 import { format } from 'date-fns';
 import { useState } from 'react';
 import PredictionDialog from './prediction-dialog';
@@ -79,11 +79,10 @@ export default function MatchCard({ match }: MatchCardProps) {
         <Link href={`/analysis/${match.id}`} className="block h-full group">
             <Card className="flex flex-col justify-between transition-all hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1 h-full">
                 <MatchCardVisuals match={match} />
-                <CardFooter>
-                    <div className="flex items-center justify-center w-full text-sm font-semibold text-primary/90">
-                        <Info className="mr-2 h-4 w-4" />
-                        View Analysis
-                    </div>
+                <CardFooter className="justify-center">
+                    <Badge variant="outline" className="border-accent/30 bg-accent/10 text-accent-foreground font-semibold">
+                        Analysis Available
+                    </Badge>
                 </CardFooter>
             </Card>
         </Link>
