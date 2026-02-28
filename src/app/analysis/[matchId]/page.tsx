@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 // Placeholder data for stats not yet available from the API
 const comparativeStats = [
@@ -255,41 +256,45 @@ export default function MatchAnalysisPage() {
         {/* Column 3 */}
         <div className="md:col-span-2 lg:col-span-1 lg:row-span-2">
           {insights ? (
-             <Card className="h-full">
+             <Card className="h-full flex flex-col">
                 <CardHeader>
                     <CardTitle className="font-headline flex items-center gap-2"><Bot className="text-accent"/>AI Insights</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-6">
-                    <div className="h-48">
-                        <ProbabilityChart homeWin={insights.homeWinProbability} draw={insights.drawProbability} awayWin={insights.awayWinProbability} homeTeamName={match.homeTeam.name} awayTeamName={match.awayTeam.name} />
-                    </div>
-                    <Separator />
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                <CardContent className="flex-grow p-0">
+                  <ScrollArea className="h-full">
+                    <div className="space-y-6 p-6">
+                        <div className="h-48">
+                            <ProbabilityChart homeWin={insights.homeWinProbability} draw={insights.drawProbability} awayWin={insights.awayWinProbability} homeTeamName={match.homeTeam.name} awayTeamName={match.awayTeam.name} />
+                        </div>
+                        <Separator />
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                            <div>
+                                <p className="text-sm text-muted-foreground">Prediction</p>
+                                <p className="text-lg font-bold">{insights.predictedOutcome}</p>
+                            </div>
+                            <div>
+                                <p className="text-sm text-muted-foreground">Confidence</p>
+                                <p className="text-lg font-bold">{insights.confidenceLevel}</p>
+                            </div>
+                            <div>
+                                <p className="text-sm text-muted-foreground">Difficulty</p>
+                                <p className="text-lg font-bold">{insights.difficultyScore}/10</p>
+                            </div>
+                        </div>
+                        {insights.valueBet && (
+                            <div className="bg-accent/10 border border-accent/20 p-3 rounded-lg text-center">
+                                <p className="text-sm font-bold text-accent-foreground mb-1">Value Bet Suggestion</p>
+                                <p className="text-sm text-accent-foreground/80">{insights.valueBet}</p>
+                            </div>
+                        )}
                         <div>
-                            <p className="text-sm text-muted-foreground">Prediction</p>
-                            <p className="text-lg font-bold">{insights.predictedOutcome}</p>
-                        </div>
-                         <div>
-                            <p className="text-sm text-muted-foreground">Confidence</p>
-                            <p className="text-lg font-bold">{insights.confidenceLevel}</p>
-                        </div>
-                         <div>
-                            <p className="text-sm text-muted-foreground">Difficulty</p>
-                            <p className="text-lg font-bold">{insights.difficultyScore}/10</p>
+                            <h3 className="font-semibold mb-2">Key Factors</h3>
+                            <p className="text-sm text-muted-foreground bg-secondary/30 p-4 rounded-md border border-border">
+                            {insights.insights}
+                            </p>
                         </div>
                     </div>
-                    {insights.valueBet && (
-                        <div className="bg-accent/10 border border-accent/20 p-3 rounded-lg text-center">
-                            <p className="text-sm font-bold text-accent-foreground mb-1">Value Bet Suggestion</p>
-                            <p className="text-sm text-accent-foreground/80">{insights.valueBet}</p>
-                        </div>
-                    )}
-                     <div>
-                        <h3 className="font-semibold mb-2">Key Factors</h3>
-                        <p className="text-sm text-muted-foreground bg-secondary/30 p-4 rounded-md border border-border">
-                         {insights.insights}
-                        </p>
-                    </div>
+                  </ScrollArea>
                 </CardContent>
             </Card>
           ) : (

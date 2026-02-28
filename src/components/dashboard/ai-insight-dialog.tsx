@@ -101,8 +101,8 @@ export default function AIInsightDialog({ match, isOpen, onOpenChange }: AIInsig
           </div>
         )}
         {insights && (
-          <ScrollArea className="max-h-[60vh] pr-6">
-            <div className="space-y-6">
+          <ScrollArea className="max-h-[60vh]">
+            <div className="space-y-6 pr-6">
               <div>
                 <h3 className="font-semibold font-headline mb-2">Outcome Probability</h3>
                 <div className="h-48">
