@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import MatchCard from '@/components/dashboard/match-card';
-import { getMatches } from '@/lib/data';
+import { getMatches, getLeaguesGroupedByCountry } from '@/lib/data';
 import { Match } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import MatchCardSkeleton from '@/components/dashboard/match-card-skeleton';
@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { isToday, isTomorrow, isWithinInterval, addHours, addDays } from 'date-fns';
 import CountryLeagueFilter from '@/components/dashboard/country-league-filter';
 import type { CountryLeagueData } from '@/components/dashboard/country-league-filter';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function NoMatchesFound({ hasActiveFilters }: { hasActiveFilters: boolean }) {
     return (
@@ -21,51 +22,73 @@ function NoMatchesFound({ hasActiveFilters }: { hasActiveFilters: boolean }) {
             <p className="mt-2 text-sm">
                 {hasActiveFilters 
                     ? "Try adjusting or clearing your filters."
-                    : "There are no matches available at this time."
+                    : "There are no matches available for the selected leagues."
                 }
             </p>
         </div>
     );
 }
 
+// A default list of popular leagues to show on first load
+const DEFAULT_LEAGUE_IDS = ['39', '140', '135', '78', '61']; // Premier League, La Liga, Serie A, Bundesliga, Ligue 1
+
 export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [countryLeagueData, setCountryLeagueData] = useState<CountryLeagueData>([]);
+  const [loadingMatches, setLoadingMatches] = useState(true);
+  const [loadingFilters, setLoadingFilters] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [timeFilter, setTimeFilter] = useState('all');
-  const [selectedLeagues, setSelectedLeagues] = useState<string[]>([]);
+  const [selectedLeagues, setSelectedLeagues] = useState<string[]>(DEFAULT_LEAGUE_IDS);
   
   useEffect(() => {
-    async function loadMatches() {
-      setLoading(true);
-      const fetchedMatches = await getMatches();
-      setMatches(fetchedMatches);
-      setLoading(false);
+    async function loadInitialData() {
+      setLoadingFilters(true);
+      setLoadingMatches(true);
+      try {
+        const [leagues, initialMatches] = await Promise.all([
+          getLeaguesGroupedByCountry(),
+          getMatches(DEFAULT_LEAGUE_IDS)
+        ]);
+        setCountryLeagueData(leagues);
+        setMatches(initialMatches);
+      } catch (error) {
+        console.error("Failed to load initial dashboard data", error);
+      } finally {
+        setLoadingFilters(false);
+        setLoadingMatches(false);
+      }
     }
-    loadMatches();
+    loadInitialData();
   }, []);
 
-  const countryLeagueData: CountryLeagueData = useMemo(() => {
-    const countries = new Map<string, { leagues: Map<string, number> }>();
-    matches.forEach(match => {
-        if (!match.country || !match.league) return;
+  // Refetch matches when selected leagues change
+  useEffect(() => {
+    // We don't refetch for the default leagues on the initial render,
+    // as that's handled by the loadInitialData effect.
+    const isInitialDefaultSelection = selectedLeagues.length === DEFAULT_LEAGUE_IDS.length && selectedLeagues.every(id => DEFAULT_LEAGUE_IDS.includes(id));
+    if (isInitialDefaultSelection && matches.length > 0) {
+      return;
+    }
 
-        if (!countries.has(match.country)) {
-            countries.set(match.country, { leagues: new Map() });
-        }
-        const countryData = countries.get(match.country)!;
-        countryData.leagues.set(match.league, (countryData.leagues.get(match.league) || 0) + 1);
-    });
-
-    return Array.from(countries.entries()).map(([country, data]) => ({
-        name: country,
-        leagues: Array.from(data.leagues.entries()).map(([league, count]) => ({
-            name: league,
-            count: count,
-        })).sort((a, b) => a.name.localeCompare(b.name)),
-        matchCount: Array.from(data.leagues.values()).reduce((sum, count) => sum + count, 0),
-    })).sort((a, b) => a.name.localeCompare(b.name));
-  }, [matches]);
+    async function fetchMatchesForSelection() {
+      if (selectedLeagues.length === 0) {
+        setMatches([]);
+        return;
+      }
+      setLoadingMatches(true);
+      try {
+        const fetchedMatches = await getMatches(selectedLeagues);
+        setMatches(fetchedMatches);
+      } catch (error) {
+        console.error("Failed to fetch matches for selected leagues", error);
+        setMatches([]);
+      } finally {
+        setLoadingMatches(false);
+      }
+    }
+    fetchMatchesForSelection();
+  }, [selectedLeagues]);
 
   const baseFilteredMatches = useMemo(() => {
     let filtered = matches;
@@ -77,13 +100,9 @@ export default function DashboardPage() {
             match.league?.toLowerCase().includes(searchTerm.toLowerCase())
         );
     }
-
-    if (selectedLeagues.length > 0) {
-        filtered = filtered.filter(match => match.league && selectedLeagues.includes(match.league));
-    }
     
     return filtered;
-  }, [matches, searchTerm, selectedLeagues]);
+  }, [matches, searchTerm]);
 
   const upcomingMatches = useMemo(() => {
     const now = new Date();
@@ -123,11 +142,18 @@ export default function DashboardPage() {
     <div className="container py-8">
       <div className="grid lg:grid-cols-[300px_1fr] gap-8">
         <aside className="hidden lg:block">
-           <CountryLeagueFilter 
-             data={countryLeagueData}
-             selectedLeagues={selectedLeagues}
-             onSelectedLeaguesChange={setSelectedLeagues}
-           />
+           {loadingFilters ? (
+            <div className="space-y-4">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-64 w-full" />
+            </div>
+           ) : (
+            <CountryLeagueFilter 
+              data={countryLeagueData}
+              selectedLeagues={selectedLeagues}
+              onSelectedLeaguesChange={setSelectedLeagues}
+            />
+           )}
         </aside>
 
         <main>
@@ -138,7 +164,7 @@ export default function DashboardPage() {
                 <div className="relative md:col-span-2">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
-                        placeholder="Search teams or leagues..."
+                        placeholder="Search teams..."
                         className="pl-10"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -161,13 +187,16 @@ export default function DashboardPage() {
             </div>
             
             <div className="lg:hidden">
-              <CountryLeagueFilter 
-                 data={countryLeagueData}
-                 selectedLeagues={selectedLeagues}
-                 onSelectedLeaguesChange={setSelectedLeagues}
-              />
+              {loadingFilters ? (
+                 <Skeleton className="h-48 w-full" />
+              ) : (
+                <CountryLeagueFilter 
+                  data={countryLeagueData}
+                  selectedLeagues={selectedLeagues}
+                  onSelectedLeaguesChange={setSelectedLeagues}
+                />
+              )}
             </div>
-
 
             <Tabs defaultValue="upcoming" className="w-full">
               <TabsList>
@@ -175,7 +204,7 @@ export default function DashboardPage() {
                 <TabsTrigger value="finished">Finished</TabsTrigger>
               </TabsList>
               <TabsContent value="upcoming">
-                {loading ? (
+                {loadingMatches ? (
                   <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 mt-6">
                     {[...Array(6)].map((_, i) => <MatchCardSkeleton key={i} />)}
                   </div>
@@ -190,7 +219,7 @@ export default function DashboardPage() {
                 )}
               </TabsContent>
               <TabsContent value="finished">
-                 {loading ? (
+                 {loadingMatches ? (
                   <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 mt-6">
                     {[...Array(3)].map((_, i) => <MatchCardSkeleton key={i} />)}
                   </div>

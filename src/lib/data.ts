@@ -1,6 +1,7 @@
 import { Match, TeamSeasonStats } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { addDays, subDays } from 'date-fns';
+import type { CountryLeagueData } from '@/components/dashboard/country-league-filter';
 
 const getTeamLogo = (seed: string) => {
   const placeholder = PlaceHolderImages.find(p => p.id === seed);
@@ -89,12 +90,6 @@ export const mockMatches: Match[] = [
 
 const API_URL = 'https://v3.football.api-sports.io';
 const API_KEY = process.env.NEXT_PUBLIC_FOOTBALL_API_KEY;
-const LEAGUE_IDS = {
-    'Premier League': 39,
-    'La Liga': 140,
-    'Serie A': 135,
-    'Bundesliga': 78,
-};
 
 // Maps the status from the API to the status used in our app.
 const mapApiStatus = (apiStatus: string): Match['status'] => {
@@ -155,11 +150,15 @@ const transformMatches = (fixtures: any[]): Match[] => {
 };
 
 
-// Fetches match data from the API-Football endpoint for multiple leagues.
-export const getMatches = async (): Promise<Match[]> => {
+// Fetches match data from the API-Football endpoint for a given set of leagues.
+export const getMatches = async (leagueIds: string[]): Promise<Match[]> => {
   if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
-    console.warn("API-FOOTBALL key not found or is a placeholder. Falling back to mock data. Please add NEXT_PUBLIC_FOOTBALL_API_KEY to your .env file.");
+    console.warn("API-FOOTBALL key not found or is a placeholder. Falling back to mock data.");
     return Promise.resolve(mockMatches);
+  }
+  
+  if (leagueIds.length === 0) {
+    return [];
   }
 
   try {
@@ -179,7 +178,7 @@ export const getMatches = async (): Promise<Match[]> => {
 
         if (hasErrors || data.results === 0) {
             if (data.results === 0) {
-                console.warn(`API-Football returned 0 results for endpoint ${endpoint}.`);
+                // This is common if a league has no matches in the given range, not necessarily an error.
             } else {
                 console.error(`API-Football error for endpoint ${endpoint}:`, data.errors);
             }
@@ -188,7 +187,7 @@ export const getMatches = async (): Promise<Match[]> => {
         return data.response;
     };
     
-    const leaguePromises = Object.values(LEAGUE_IDS).flatMap(leagueId => [
+    const leaguePromises = leagueIds.flatMap(leagueId => [
         fetchFixtures(`league=${leagueId}&last=10`), // Get last 10 finished matches
         fetchFixtures(`league=${leagueId}&next=10`),  // Get next 10 upcoming matches
     ]);
@@ -197,8 +196,8 @@ export const getMatches = async (): Promise<Match[]> => {
     const allFixtures = allFixturesArrays.flat();
 
     if (allFixtures.length === 0) {
-      console.warn("No matches found for any league after fetching. Falling back to mock data.");
-      return mockMatches;
+      console.warn("No matches found for any of the selected leagues after fetching.");
+      return [];
     }
 
     // Use a Map to remove duplicate fixtures by ID, just in case
@@ -214,6 +213,56 @@ export const getMatches = async (): Promise<Match[]> => {
     return mockMatches; // Return mock data on any exception
   }
 };
+
+// Fetches all current leagues and groups them by country for the filter component.
+export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]> => {
+    if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
+        console.warn("API key not available, returning empty array for leagues.");
+        return [];
+    }
+    try {
+        const response = await fetch(`${API_URL}/leagues?current=true`, {
+            headers: { 'x-apisports-key': API_KEY }
+        });
+        if (!response.ok) {
+            console.error(`Failed to fetch leagues, status: ${response.status}`);
+            return [];
+        }
+        const data = await response.json();
+        if ((data.errors && Object.keys(data.errors).length > 0) || data.results === 0) {
+            console.error('API error fetching leagues:', data.errors);
+            return [];
+        }
+
+        const countryMap = new Map<string, CountryLeagueData>();
+
+        for (const item of data.response) {
+            const countryName = item.country.name;
+            if (!countryMap.has(countryName)) {
+                countryMap.set(countryName, {
+                    name: countryName,
+                    flag: item.country.flag,
+                    leagues: [],
+                    matchCount: 0 // This can be updated later if needed
+                });
+            }
+
+            countryMap.get(countryName)!.leagues.push({
+                id: String(item.league.id),
+                name: item.league.name,
+                logo: item.league.logo,
+                type: item.league.type,
+            });
+        }
+        
+        return Array.from(countryMap.values());
+
+    } catch (error) {
+        console.error("Error fetching leagues for filter:", error);
+        return [];
+    }
+};
+
 
 const getTeamSeasonStats = async (teamId: number, leagueId: number, season: number): Promise<TeamSeasonStats | null> => {
     if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {

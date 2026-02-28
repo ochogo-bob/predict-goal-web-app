@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
@@ -11,37 +12,42 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '../ui/badge';
 
+export type LeagueInfo = {
+    id: string;
+    name: string;
+    logo: string;
+    type: string;
+};
+
 export type CountryLeagueData = {
     name: string;
-    leagues: {
-        name: string;
-        count: number;
-    }[];
-    matchCount: number;
-}[];
+    flag: string | null;
+    leagues: LeagueInfo[];
+    matchCount: number; // This can be adapted later if we fetch counts dynamically
+};
 
 type FilterProps = {
-    data: CountryLeagueData;
+    data: CountryLeagueData[];
     selectedLeagues: string[];
     onSelectedLeaguesChange: (leagues: string[]) => void;
 };
 
 function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: FilterProps) {
 
-    const handleLeagueChange = (leagueName: string, checked: boolean) => {
+    const handleLeagueChange = (leagueId: string, checked: boolean) => {
         if (checked) {
-            onSelectedLeaguesChange([...selectedLeagues, leagueName]);
+            onSelectedLeaguesChange([...selectedLeagues, leagueId]);
         } else {
-            onSelectedLeaguesChange(selectedLeagues.filter(l => l !== leagueName));
+            onSelectedLeaguesChange(selectedLeagues.filter(l => l !== leagueId));
         }
     };
 
-    const isCountrySelected = (country: CountryLeagueData[0]) => {
-        return country.leagues.every(l => selectedLeagues.includes(l.name));
+    const isCountrySelected = (country: CountryLeagueData) => {
+        return country.leagues.every(l => selectedLeagues.includes(l.id));
     }
 
-    const handleCountryChange = (country: CountryLeagueData[0], checked: boolean) => {
-        const countryLeagues = country.leagues.map(l => l.name);
+    const handleCountryChange = (country: CountryLeagueData, checked: boolean) => {
+        const countryLeagues = country.leagues.map(l => l.id);
         if(checked) {
             const newSelection = [...new Set([...selectedLeagues, ...countryLeagues])];
             onSelectedLeaguesChange(newSelection);
@@ -49,6 +55,9 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
             onSelectedLeaguesChange(selectedLeagues.filter(l => !countryLeagues.includes(l)));
         }
     }
+    
+    // Sort countries alphabetically
+    const sortedData = [...data].sort((a,b) => a.name.localeCompare(b.name));
 
     return (
         <div>
@@ -62,12 +71,15 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
             </div>
             <ScrollArea className="h-[calc(100vh-18rem)] pr-4">
                 <Accordion type="multiple" className="w-full">
-                    {data.map((country) => (
+                    {sortedData.map((country) => (
                         <AccordionItem value={country.name} key={country.name}>
-                            <AccordionTrigger className="text-base">
+                            <AccordionTrigger className="text-base hover:no-underline">
                                 <div className="flex items-center justify-between w-full">
-                                    <span>{country.name}</span>
-                                    <Badge variant="secondary" className="mr-2">{country.matchCount}</Badge>
+                                    <div className="flex items-center gap-2">
+                                        {country.flag && <Image src={country.flag} alt={country.name} width={20} height={15} />}
+                                        <span>{country.name}</span>
+                                    </div>
+                                    <Badge variant="secondary" className="mr-2">{country.leagues.length}</Badge>
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent>
@@ -83,16 +95,17 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
                                         </label>
                                     </div>
                                     {country.leagues.map(league => (
-                                        <div key={league.name} className="flex items-center space-x-2 pl-4 p-1 rounded-md hover:bg-secondary/50">
+                                        <div key={league.id} className="flex items-center space-x-2 pl-4 p-1 rounded-md hover:bg-secondary/50">
                                             <Checkbox
-                                                id={league.name}
-                                                checked={selectedLeagues.includes(league.name)}
-                                                onCheckedChange={(checked) => handleLeagueChange(league.name, !!checked)}
+                                                id={league.id}
+                                                checked={selectedLeagues.includes(league.id)}
+                                                onCheckedChange={(checked) => handleLeagueChange(league.id, !!checked)}
                                             />
-                                            <label htmlFor={league.name} className="flex-1 text-sm text-muted-foreground cursor-pointer">
+                                            <label htmlFor={league.id} className="flex-1 text-sm text-muted-foreground cursor-pointer flex items-center gap-2">
+                                                 <Image src={league.logo} alt={league.name} width={16} height={16} className="bg-white rounded-full"/>
                                                 {league.name}
                                             </label>
-                                            <Badge variant="outline" className="text-xs">{league.count}</Badge>
+                                            <Badge variant="outline" className="text-xs">{league.type}</Badge>
                                         </div>
                                     ))}
                                 </div>
