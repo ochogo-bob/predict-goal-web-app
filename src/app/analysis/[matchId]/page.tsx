@@ -303,8 +303,14 @@ export default function MatchAnalysisPage() {
                     <CardTitle className="font-headline flex items-center gap-2"><Bot className="text-accent"/>AI Insights</CardTitle>
                  </CardHeader>
                  <CardContent className="flex flex-col items-center justify-center h-full">
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                    <p className="mt-2 text-muted-foreground">Generating Insights...</p>
+                    {match.status === 'finished' ? (
+                       <p className="text-muted-foreground text-center">Match has finished. No new AI insights will be generated.</p>
+                    ) : (
+                        <>
+                         <Loader2 className="h-6 w-6 animate-spin" />
+                         <p className="mt-2 text-muted-foreground">Generating Insights...</p>
+                        </>
+                    )}
                  </CardContent>
             </Card>
           )}
@@ -368,3 +374,5 @@ export default function MatchAnalysisPage() {
     </div>
   );
 }
+
+    
