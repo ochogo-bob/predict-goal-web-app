@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { getMatches } from '@/lib/data';
 import { Loader2 } from 'lucide-react';
 import type { Match } from '@/lib/types';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 // Define the Prediction type locally to match what Firestore returns
 interface Prediction {
@@ -23,10 +24,27 @@ interface Prediction {
     }
 }
 
+interface AdvancedStats {
+    total: number;
+    correct: number;
+    finishedCount: number;
+    accuracy: number;
+    exactScoresPredicted: number;
+    exactScoresCorrect: number;
+    exactScoreAccuracy: number;
+    outcomeCounts: {
+        homeWin: number;
+        draw: number;
+        awayWin: number;
+    }
+}
+
+const COLORS = ['hsl(var(--primary))', 'hsl(var(--muted-foreground))', 'hsl(var(--accent))'];
+
 export default function PredictionsPage() {
   const { user } = useAuth();
   const { db } = useFirebase();
-  const [stats, setStats] = useState({ total: 0, correct: 0, accuracy: 0 });
+  const [stats, setStats] = useState<AdvancedStats>({ total: 0, correct: 0, finishedCount: 0, accuracy: 0, exactScoresPredicted: 0, exactScoresCorrect: 0, exactScoreAccuracy: 0, outcomeCounts: { homeWin: 0, draw: 0, awayWin: 0 } });
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +55,6 @@ export default function PredictionsPage() {
         setLoading(true);
         
         try {
-          // Fetch matches and predictions in parallel
           const [fetchedMatches, predictionSnapshot] = await Promise.all([
             getMatches(),
             getDocs(query(collection(db, 'predictions'), where('userId', '==', user.uid)))
@@ -47,16 +64,24 @@ export default function PredictionsPage() {
           
           const userPredictions = predictionSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Prediction));
 
-          // Sort predictions client-side by creation date
           userPredictions.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
           setPredictions(userPredictions);
 
-          // Calculate stats using the fetched match data
           let correctPredictions = 0;
+          let exactScoresPredicted = 0;
+          let exactScoresCorrect = 0;
+          const outcomeCounts = { homeWin: 0, draw: 0, awayWin: 0};
+
           const finishedPredictions = userPredictions.filter(p => {
               const match = fetchedMatches.find(m => m.id === p.matchId);
               return match && match.status === 'finished';
           });
+
+          userPredictions.forEach(p => {
+            if (p.predictedOutcome === 'HOME_WIN') outcomeCounts.homeWin++;
+            if (p.predictedOutcome === 'DRAW') outcomeCounts.draw++;
+            if (p.predictedOutcome === 'AWAY_WIN') outcomeCounts.awayWin++;
+          })
 
           finishedPredictions.forEach(p => {
               const match = fetchedMatches.find(m => m.id === p.matchId);
@@ -70,28 +95,43 @@ export default function PredictionsPage() {
               if(p.predictedOutcome === outcome) {
                   correctPredictions++;
               }
+              
+              if(p.predictedScore) {
+                  exactScoresPredicted++;
+                  if(p.predictedScore.home === match.result.homeScore && p.predictedScore.away === match.result.awayScore) {
+                      exactScoresCorrect++;
+                  }
+              }
           });
           
           const totalFinished = finishedPredictions.length;
           setStats({
             total: userPredictions.length,
             correct: correctPredictions,
+            finishedCount: totalFinished,
             accuracy: totalFinished > 0 ? (correctPredictions / totalFinished) * 100 : 0,
+            exactScoresPredicted: exactScoresPredicted,
+            exactScoresCorrect: exactScoresCorrect,
+            exactScoreAccuracy: exactScoresPredicted > 0 ? (exactScoresCorrect / exactScoresPredicted) * 100 : 0,
+            outcomeCounts: outcomeCounts,
           });
         } catch (error) {
             console.error("Failed to fetch prediction data:", error);
-            // You might want to set an error state here to show in the UI
         } finally {
             setLoading(false);
         }
       };
       fetchPredictionData();
     } else {
-        // If there's no user, we're not loading anything.
         setLoading(false);
     }
   }, [user, db]);
 
+  const pieData = [
+      { name: 'Home Wins', value: stats.outcomeCounts.homeWin },
+      { name: 'Draws', value: stats.outcomeCounts.draw },
+      { name: 'Away Wins', value: stats.outcomeCounts.awayWin },
+  ].filter(d => d.value > 0);
 
   return (
     <div className="container py-8">
@@ -102,7 +142,7 @@ export default function PredictionsPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3 mb-8">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
         <Card>
             <CardHeader>
                 <CardTitle>Total Predictions</CardTitle>
@@ -114,20 +154,40 @@ export default function PredictionsPage() {
         </Card>
         <Card>
             <CardHeader>
-                <CardTitle>Correct Predictions</CardTitle>
-                <CardDescription>Finished matches</CardDescription>
+                <CardTitle>Overall Accuracy</CardTitle>
+                <CardDescription>{stats.correct} / {stats.finishedCount} correct</CardDescription>
             </CardHeader>
             <CardContent>
-                 {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : <p className="text-4xl font-bold">{stats.correct}</p>}
+                {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : <p className="text-4xl font-bold">{stats.accuracy.toFixed(1)}%</p>}
             </CardContent>
         </Card>
         <Card>
             <CardHeader>
-                <CardTitle>Accuracy</CardTitle>
-                <CardDescription>Overall win rate</CardDescription>
+                <CardTitle>Exact Score Accuracy</CardTitle>
+                <CardDescription>{stats.exactScoresCorrect} / {stats.exactScoresPredicted} correct</CardDescription>
             </CardHeader>
             <CardContent>
-                {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : <p className="text-4xl font-bold">{stats.accuracy.toFixed(1)}%</p>}
+                {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : <p className="text-4xl font-bold">{stats.exactScoreAccuracy.toFixed(1)}%</p>}
+            </CardContent>
+        </Card>
+         <Card>
+            <CardHeader>
+                <CardTitle>Prediction Breakdown</CardTitle>
+                <CardDescription>Distribution of your predictions</CardDescription>
+            </CardHeader>
+            <CardContent>
+                {loading ? <Loader2 className="h-8 w-8 animate-spin" /> : (
+                    <div className="h-24 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                                <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={40} innerRadius={25} paddingAngle={5}>
+                                    {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
+                                </Pie>
+                                <Tooltip formatter={(value, name) => [`${value} predictions`, name]} />
+                            </PieChart>
+                        </ResponsiveContainer>
+                    </div>
+                )}
             </CardContent>
         </Card>
       </div>

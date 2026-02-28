@@ -7,6 +7,7 @@ import { UserNav } from '@/components/user-nav';
 import Logo from './logo';
 import { cn } from '@/lib/utils';
 import { usePathname } from 'next/navigation';
+import { ThemeToggle } from './theme-toggle';
 
 export default function Header() {
   const { user, loading } = useAuth();
@@ -45,6 +46,7 @@ export default function Header() {
         )}
 
         <div className="flex flex-1 items-center justify-end gap-2">
+          <ThemeToggle />
           {loading ? null : user ? (
             <UserNav user={user} />
           ) : (

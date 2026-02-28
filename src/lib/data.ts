@@ -11,6 +11,7 @@ const now = new Date();
 
 // This mock data is now used as a fallback if the API fails.
 export const mockMatches: Match[] = [
+  // Premier League
   {
     id: 'match-1',
     homeTeam: { name: 'Manchester United', logo: getTeamLogo('man-utd-logo') },
@@ -35,6 +36,32 @@ export const mockMatches: Match[] = [
     historicalData: 'Arsenal has the best defense in the league this season, while Liverpool has the best attack.',
     league: 'Premier League',
   },
+  // La Liga
+  {
+    id: 'match-3',
+    homeTeam: { name: 'Real Madrid', logo: getTeamLogo('real-madrid-logo') },
+    awayTeam: { name: 'Barcelona', logo: getTeamLogo('barcelona-logo') },
+    date: addDays(now, 3).toISOString(),
+    status: 'upcoming',
+    homeTeamForm: 'W-W-W-W-D',
+    awayTeamForm: 'W-D-W-W-L',
+    headToHead: 'The classic "El Clásico". Real Madrid has won 3 of the last 5 encounters.',
+    historicalData: 'Two of the most successful clubs in football history.',
+    league: 'La Liga',
+  },
+  // Serie A
+  {
+    id: 'match-5',
+    homeTeam: { name: 'Juventus', logo: getTeamLogo('juventus-logo') },
+    awayTeam: { name: 'Inter Milan', logo: getTeamLogo('bayern-munich-logo') }, // using bayern as a placeholder for inter
+    date: addDays(now, 5).toISOString(),
+    status: 'upcoming',
+    homeTeamForm: 'D-L-W-D-W',
+    awayTeamForm: 'W-W-W-W-W',
+    headToHead: 'The "Derby d\'Italia". Inter has been dominant in recent seasons.',
+    historicalData: 'Inter are the current Serie A champions.',
+    league: 'Serie A',
+  },
   {
     id: 'match-4',
     homeTeam: { name: 'Arsenal', logo: getTeamLogo('arsenal-logo') },
@@ -52,6 +79,12 @@ export const mockMatches: Match[] = [
 
 const API_URL = 'https://v3.football.api-sports.io';
 const API_KEY = process.env.NEXT_PUBLIC_FOOTBALL_API_KEY;
+const LEAGUE_IDS = {
+    'Premier League': 39,
+    'La Liga': 140,
+    'Serie A': 135,
+    'Bundesliga': 78,
+};
 
 // Maps the status from the API to the status used in our app.
 const mapApiStatus = (apiStatus: string): Match['status'] => {
@@ -109,51 +142,56 @@ const transformMatches = (fixtures: any[]): Match[] => {
 };
 
 
-// Fetches match data from the API-Football endpoint.
+// Fetches match data from the API-Football endpoint for multiple leagues.
 export const getMatches = async (): Promise<Match[]> => {
-  // Fallback to mock data if API key is not provided
   if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
     console.warn("API-FOOTBALL key not found or is a placeholder. Falling back to mock data. Please add NEXT_PUBLIC_FOOTBALL_API_KEY to your .env file.");
     return Promise.resolve(mockMatches);
   }
 
-  // Fetch data for the English Premier League for the current season.
-  // A football season (e.g., 2023-2024) is referred to by its starting year (2023).
-  // If the current month is before July (e.g. Jan-Jun), the season started last year.
-  const PREMIER_LEAGUE_ID = 39;
   const now = new Date();
   const currentMonth = now.getMonth(); // 0-indexed (January is 0)
   const currentYear = now.getFullYear();
   const season = currentMonth < 7 ? currentYear - 1 : currentYear;
 
   try {
-    const response = await fetch(`${API_URL}/fixtures?league=${PREMIER_LEAGUE_ID}&season=${season}`, {
-      headers: {
-        'x-apisports-key': API_KEY,
-        'x-rapidapi-host': 'v3.football.api-sports.io'
-      }
-    });
+    const fetchPromises = Object.values(LEAGUE_IDS).map(leagueId =>
+      fetch(`${API_URL}/fixtures?league=${leagueId}&season=${season}`, {
+        headers: {
+          'x-apisports-key': API_KEY,
+          'x-rapidapi-host': 'v3.football.api-sports.io'
+        }
+      })
+    );
 
-    if (!response.ok) {
-      console.error("Failed to fetch matches from API-Football, status:", response.status, response.statusText);
-      return mockMatches; // Return mock data on HTTP error
-    }
-
-    const data = await response.json();
-
-    // Check for API-specific errors. The API returns an empty errors object/array on some failures.
-    const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
+    const responses = await Promise.all(fetchPromises);
     
-    if (hasErrors || data.results === 0) {
-      console.error('API-Football error or no results:', data.errors);
-      if(data.results === 0) {
-        console.warn('API-Football returned 0 results. This may be due to an invalid API key, plan restrictions, or no matches for the query.');
+    let allFixtures: any[] = [];
+    for (const response of responses) {
+      if (!response.ok) {
+        console.error(`Failed to fetch matches for a league, status: ${response.status}`);
+        continue; // Skip this league and continue with others
       }
-      return mockMatches; // Return mock data on API error or if no matches are found
+      const data = await response.json();
+      const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
+
+      if (hasErrors || data.results === 0) {
+        if (data.results === 0) {
+            console.warn(`API-Football returned 0 results for a league. This may be due to an invalid API key, plan restrictions, or no matches for the query.`);
+        } else {
+            console.error('API-Football error for a league:', data.errors);
+        }
+        continue;
+      }
+      allFixtures = allFixtures.concat(data.response);
+    }
+    
+    if (allFixtures.length === 0) {
+      console.warn("No matches found for any league after fetching. Falling back to mock data.");
+      return mockMatches;
     }
 
-    // Transform the complex API response into our simple Match type.
-    return transformMatches(data.response);
+    return transformMatches(allFixtures);
 
   } catch (error) {
     console.error("Error fetching or transforming match data:", error);
