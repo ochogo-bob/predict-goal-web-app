@@ -1,4 +1,4 @@
-import { Match } from '@/lib/types';
+import { Match, TeamSeasonStats } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { addDays, subDays } from 'date-fns';
 
@@ -137,6 +137,7 @@ const transformMatches = (fixtures: any[]): Match[] => {
                 awayScore: fixture.score.fulltime.away
             } : undefined,
             league: fixture.league.name,
+            leagueId: String(fixture.league.id),
             // Populate AI data from mock data to enable the feature
             homeTeamForm: mockMatch?.homeTeamForm || 'W-D-L-W-W',
             awayTeamForm: mockMatch?.awayTeamForm || 'D-W-L-W-L',
@@ -205,8 +206,76 @@ export const getMatches = async (): Promise<Match[]> => {
   }
 };
 
-// Fetches a single match by its ID.
+const getTeamSeasonStats = async (teamId: number, leagueId: number, season: number): Promise<TeamSeasonStats | null> => {
+    if (!API_KEY || API_KEY === '2db36d61f6610e865d6afbfa15a71eaf') {
+        console.warn("API key not available for team stats, returning null.");
+        return null;
+    }
+    try {
+        const response = await fetch(`${API_URL}/teams/statistics?team=${teamId}&league=${leagueId}&season=${season}`, {
+            headers: {
+                'x-apisports-key': API_KEY,
+            }
+        });
+        if (!response.ok) {
+            console.error(`Failed to fetch stats for team ${teamId}, status: ${response.status}`);
+            return null;
+        }
+        const data = await response.json();
+        if ((data.errors && Object.keys(data.errors).length > 0 && !Array.isArray(data.errors)) || (Array.isArray(data.errors) && data.errors.length > 0)) {
+            console.error(`API-Football error for team stats ${teamId}:`, data.errors);
+            return null;
+        }
+        if (!data.response) {
+            return null;
+        }
+
+        const stats = data.response;
+        const played = stats.fixtures.played.total;
+        const bttsYes = stats.btts.yes.total;
+        const bttsNo = stats.btts.no.total;
+
+        return {
+            avgGoalsFor: parseFloat(stats.goals.for.average.total) || 0,
+            cleanSheetPercentage: played > 0 ? (stats.clean_sheet.total / played) * 100 : 0,
+            bttsPercentage: (bttsYes + bttsNo > 0) ? (bttsYes / (bttsYes + bttsNo)) * 100 : 0,
+            form: stats.form,
+        };
+
+    } catch (error) {
+        console.error(`Error fetching team stats for team ${teamId}:`, error);
+        return null;
+    }
+}
+
+// Fetches a single match by its ID from the main list, then enhances it with detailed stats.
 export const getMatchById = async (id: string): Promise<Match | undefined> => {
   const allMatches = await getMatches();
-  return allMatches.find(match => match.id === id);
+  const match = allMatches.find(match => match.id === id);
+
+  if (!match || !match.leagueId) return match;
+
+  const now = new Date();
+  const season = now.getMonth() < 7 ? now.getFullYear() - 1 : now.getFullYear();
+
+  try {
+      const [homeStats, awayStats] = await Promise.all([
+          getTeamSeasonStats(parseInt(match.homeTeam.logo.id), parseInt(match.leagueId), season),
+          getTeamSeasonStats(parseInt(match.awayTeam.logo.id), parseInt(match.leagueId), season)
+      ]);
+
+      if (homeStats) {
+          match.homeTeamStats = homeStats;
+          match.homeTeamForm = homeStats.form;
+      }
+      if (awayStats) {
+          match.awayTeamStats = awayStats;
+          match.awayTeamForm = awayStats.form;
+      }
+  } catch (error) {
+      console.error("Failed to fetch detailed team stats:", error);
+      // Return the basic match object even if stats fetching fails
+  }
+
+  return match;
 };

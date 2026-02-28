@@ -9,6 +9,13 @@ export interface Team {
   };
 }
 
+export interface TeamSeasonStats {
+  avgGoalsFor: number;
+  cleanSheetPercentage: number;
+  bttsPercentage: number;
+  form: string;
+}
+
 export interface Match {
   id: string;
   homeTeam: Team;
@@ -20,12 +27,15 @@ export interface Match {
     awayScore: number;
   };
   league?: string;
+  leagueId?: string;
   // Data for AI Insights
   homeTeamForm: string; // e.g., "W-D-L-W-W"
   awayTeamForm: string;
   headToHead: string; // e.g., "5 wins for Home, 3 for Away, 2 Draws"
   historicalData: string; // Other relevant stats
   keyInjuriesAndSuspensions: string[]; // New field for detailed analysis
+  homeTeamStats?: TeamSeasonStats;
+  awayTeamStats?: TeamSeasonStats;
 }
 
 export interface Prediction {

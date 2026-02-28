@@ -25,19 +25,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
-// Placeholder data for stats not yet available from the API
-const comparativeStats = [
-  { stat: 'Possession (avg)', home: '58%', away: '62%' },
-  { stat: 'Shots on Target (avg)', home: 5.2, away: 6.1 },
-  { stat: 'Clean Sheets (%)', home: '30%', away: '35%' },
-  { stat: 'BTTS (%)', home: '65%', away: '70%' },
-];
-
-const goalsScored = {
-  home: 2.1,
-  away: 2.4
-};
-
 export default function MatchAnalysisPage() {
   const params = useParams();
   const matchId = params.matchId as string;
@@ -153,6 +140,30 @@ export default function MatchAnalysisPage() {
         </Button>
       </div>
     );
+  }
+
+  const goalsScored = {
+    home: match.homeTeamStats?.avgGoalsFor?.toFixed(2) ?? 'N/A',
+    away: match.awayTeamStats?.avgGoalsFor?.toFixed(2) ?? 'N/A',
+  };
+
+  const comparativeStats = [];
+  if (match.homeTeamStats && match.awayTeamStats) {
+      comparativeStats.push({
+          stat: 'Avg. Goals / Match',
+          home: match.homeTeamStats.avgGoalsFor.toFixed(2),
+          away: match.awayTeamStats.avgGoalsFor.toFixed(2),
+      });
+      comparativeStats.push({
+          stat: 'BTTS (%)',
+          home: `${match.homeTeamStats.bttsPercentage.toFixed(0)}%`,
+          away: `${match.awayTeamStats.bttsPercentage.toFixed(0)}%`,
+      });
+      comparativeStats.push({
+          stat: 'Clean Sheets (%)',
+          home: `${match.homeTeamStats.cleanSheetPercentage.toFixed(0)}%`,
+          away: `${match.awayTeamStats.cleanSheetPercentage.toFixed(0)}%`,
+      });
   }
 
   return (
@@ -337,13 +348,21 @@ export default function MatchAnalysisPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {comparativeStats.map((item) => (
-                            <TableRow key={item.stat}>
-                                <TableCell className="font-medium">{item.stat}</TableCell>
-                                <TableCell className="text-right">{item.home}</TableCell>
-                                <TableCell className="text-right">{item.away}</TableCell>
+                        {comparativeStats.length > 0 ? (
+                            comparativeStats.map((item) => (
+                                <TableRow key={item.stat}>
+                                    <TableCell className="font-medium">{item.stat}</TableCell>
+                                    <TableCell className="text-right">{item.home}</TableCell>
+                                    <TableCell className="text-right">{item.away}</TableCell>
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-center text-muted-foreground">
+                                    Detailed season statistics are not available for this match.
+                                </TableCell>
                             </TableRow>
-                        ))}
+                        )}
                     </TableBody>
                 </Table>
             </CardContent>
@@ -374,5 +393,3 @@ export default function MatchAnalysisPage() {
     </div>
   );
 }
-
-    
