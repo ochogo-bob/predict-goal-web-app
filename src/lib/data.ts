@@ -96,7 +96,7 @@ const transformFootballDataMatches = (data: any): Match[] => {
 async function fetchFromApiFootball(leagueIds: string[]): Promise<Match[]> {
     const fetchFixtures = async (endpoint: string) => {
         const response = await fetch(`${API_URL_AF}/fixtures?${endpoint}`, {
-            headers: { 'x-apisports-key': API_KEY_AF!, 'x-rapidapi-host': 'v3.football.api-sports.io' }
+            headers: { 'x-apisports-key': API_KEY_AF! }
         });
         if (!response.ok) throw new Error(`API-Football request failed with status ${response.status}`);
         const data = await response.json();
@@ -134,7 +134,7 @@ async function fetchFromFootballData(leagueIds: string[]): Promise<Match[]> {
 
 async function fetchFromMockData(leagueIds: string[]): Promise<Match[]> {
     const filteredMocks = leagueIds.length > 0 ? mockMatches.filter(m => leagueIds.includes(m.leagueId!)) : mockMatches;
-    return Promise.resolve(filteredMocks);
+    return Promise.resolve(filteredMocks.map(m => ({ ...m, source: 'Mock Data' })));
 }
 
 // --- Main Data Fetching Orchestrator ---
@@ -146,6 +146,13 @@ const dataSources = [
 ];
 
 export const getMatches = async (leagueIds: string[] = []): Promise<{ matches: Match[], source: string }> => {
+    console.log('--- API Key Check ---');
+    console.log('🔑 API-Football Key exists:', !!API_KEY_AF);
+    console.log('🔑 API-Football Key first 5 chars:', API_KEY_AF?.substring(0, 5));
+    console.log('🔑 football-data.org Key exists:', !!API_KEY_FD);
+    console.log('🔑 football-data.org Key first 5 chars:', API_KEY_FD?.substring(0, 5));
+    console.log('---------------------');
+
     for (const source of dataSources) {
         // Skip sources that are not available or if no leagues are selected for API sources
         if (!source.isAvailable || (source.name !== 'Mock Data' && leagueIds.length === 0)) {
