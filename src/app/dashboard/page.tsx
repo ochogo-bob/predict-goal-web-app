@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import MatchCard from '@/components/dashboard/match-card';
 import { getMatches, getLeaguesGroupedByCountry, searchFixturesByTeamName } from '@/lib/data';
 import { Match } from '@/lib/types';
@@ -157,7 +157,7 @@ export default function DashboardPage() {
         }
     });
 
-    return timeFiltered.sort((a, b) => new Date(a.date).getTime() - new Date(a.date).getTime());
+    return timeFiltered.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   }, [matches, timeFilter]);
 
   const finishedMatches = useMemo(() => {
