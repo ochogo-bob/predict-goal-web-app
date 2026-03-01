@@ -4,12 +4,18 @@ import { Match } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
-import { Calendar, Clock, Swords, Bot, Pencil, Trophy } from 'lucide-react';
+import { Calendar, Clock, Swords, Bot, Pencil, Trophy, Info } from 'lucide-react';
 import { format } from 'date-fns';
 import { useState } from 'react';
 import PredictionDialog from './prediction-dialog';
 import { Badge } from '../ui/badge';
 import Link from 'next/link';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 
 type MatchCardProps = {
   match: Match;
@@ -69,37 +75,71 @@ const MatchCardVisuals = ({ match }: { match: Match }) => (
 
 export default function MatchCard({ match }: MatchCardProps) {
   const [isPredictionDialogOpen, setPredictionDialogOpen] = useState(false);
-
-  // For finished or live matches, the entire card is a link to the analysis page.
-  // This provides a large, easy-to-click target and a clear path to the deep analysis view.
-  if (match.status !== 'upcoming') {
-    return (
-        <Link href={`/analysis/${match.id}`} className="block h-full group">
-            <Card className="flex flex-col justify-between transition-all hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1 h-full">
-                <MatchCardVisuals match={match} />
-                <CardFooter className="justify-center">
-                    <Badge variant="outline" className="border-accent/30 bg-accent/10 text-accent-foreground font-semibold">
-                        Analysis Available
-                    </Badge>
-                </CardFooter>
-            </Card>
-        </Link>
-    );
-  }
   
-  // For upcoming matches, we provide explicit "Analyze" and "Predict" buttons.
-  // "Analyze" now links directly to the full analysis page.
-  return (
-    <>
-      <Card className="flex flex-col justify-between transition-all hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1">
-        <MatchCardVisuals match={match} />
-        <CardFooter className="flex justify-between gap-2">
+  const isAnalysisAvailable = match.source === 'API-Football';
+
+  const AnalysisButton = () => {
+    if (isAnalysisAvailable) {
+        return (
             <Button asChild variant="secondary" className="w-full">
                 <Link href={`/analysis/${match.id}`}>
                     <Bot className="mr-2 h-4 w-4" />
                     Analyze
                 </Link>
             </Button>
+        )
+    }
+    return (
+        <TooltipProvider>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                     <Button variant="secondary" className="w-full" disabled>
+                        <Bot className="mr-2 h-4 w-4" />
+                        Analyze
+                    </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                    <p className="flex items-center gap-2"><Info className="w-4 h-4" /> Detailed analysis not available for this data source.</p>
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
+    )
+  }
+
+  // For finished or live matches, the entire card is a link to the analysis page if available.
+  if (match.status !== 'upcoming') {
+    if(isAnalysisAvailable) {
+        return (
+            <Link href={`/analysis/${match.id}`} className="block h-full group">
+                <Card className="flex flex-col justify-between transition-all hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1 h-full">
+                    <MatchCardVisuals match={match} />
+                    <CardFooter className="justify-center">
+                        <Badge variant="outline" className="border-accent/30 bg-accent/10 text-accent-foreground font-semibold">
+                            View Analysis
+                        </Badge>
+                    </CardFooter>
+                </Card>
+            </Link>
+        );
+    }
+    // If analysis is not available, render a non-clickable card
+    return (
+         <Card className="flex flex-col justify-between h-full">
+            <MatchCardVisuals match={match} />
+            <CardFooter className="justify-center">
+                 <Badge variant="secondary">Match Finished</Badge>
+            </CardFooter>
+        </Card>
+    )
+  }
+  
+  // For upcoming matches, we provide explicit "Analyze" and "Predict" buttons.
+  return (
+    <>
+      <Card className="flex flex-col justify-between transition-all hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1">
+        <MatchCardVisuals match={match} />
+        <CardFooter className="flex justify-between gap-2">
+            <AnalysisButton />
             <Button className="w-full" onClick={() => setPredictionDialogOpen(true)}>
                 <Pencil className="mr-2 h-4 w-4" />
                 Predict

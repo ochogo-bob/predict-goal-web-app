@@ -10,6 +10,23 @@ const API_KEY_AF = process.env.NEXT_PUBLIC_FOOTBALL_API_KEY;
 const API_URL_FD = 'https://api.football-data.org/v4';
 const API_KEY_FD = process.env.NEXT_PUBLIC_FOOTBALL_DATA_KEY;
 
+// Mapping from API-Football League IDs to football-data.org Competition Codes
+const API_FOOTBALL_TO_FD_CODE: Record<string, string> = {
+    '39': 'PL',   // Premier League
+    '140': 'PD',  // La Liga
+    '135': 'SA',  // Serie A
+    '78': 'BL1',  // Bundesliga
+    '61': 'FL1',  // Ligue 1
+    '2': 'CL',    // Champions League
+    '88': 'DED',  // Eredivisie
+    '94': 'PPL',  // Primeira Liga
+    '40': 'ELC',  // Championship
+    '71': 'BSA',  // Brazilian Série A
+    '1': 'WC',    // World Cup
+    '4': 'EC',    // European Championship
+};
+
+
 // --- Data Transformation Functions ---
 
 // Maps API-Football status to our app's status
@@ -30,6 +47,7 @@ const transformApiFootballMatches = (fixtures: any[]): Match[] => {
     if (!fixtures) return [];
     return fixtures.map((fixture: any) => ({
         id: String(fixture.fixture.id),
+        source: 'API-Football',
         homeTeam: {
             name: fixture.teams.home.name,
             logo: {
@@ -76,6 +94,7 @@ const transformFootballDataMatches = (data: any): Match[] => {
     if (!data || !data.matches) return [];
     return data.matches.map((match: any) => ({
         id: String(match.id),
+        source: 'football-data.org',
         homeTeam: {
             name: match.homeTeam.name,
             logo: {
@@ -99,7 +118,7 @@ const transformFootballDataMatches = (data: any): Match[] => {
             awayScore: match.score.fullTime.away
         } : undefined,
         league: match.competition.name,
-        leagueId: String(match.competition.id),
+        leagueId: String(match.competition.id), // Note: This is a football-data.org ID
         country: match.area.name,
         homeTeamForm: 'W-D-L-W-W',
         awayTeamForm: 'D-W-L-W-L',
@@ -114,7 +133,7 @@ const transformFootballDataMatches = (data: any): Match[] => {
 
 // Fetches matches with a multi-source fallback system.
 export const getMatches = async (leagueIds: string[] = []): Promise<{ matches: Match[], source: string }> => {
-  // 1. Try fetching from API-Football
+  // 1. Try fetching from API-Football (Primary)
   if (API_KEY_AF && leagueIds.length > 0) {
     try {
       console.log('🔄 Trying to fetch matches from API-Football...');
@@ -146,35 +165,37 @@ export const getMatches = async (leagueIds: string[] = []): Promise<{ matches: M
           console.log('✅ Success using API-Football');
           return { matches, source: 'API-Football' };
       }
-      // If no fixtures found, don't throw error, just proceed to next source
     } catch (error) {
       console.warn('⚠️ API-Football failed:', (error as Error).message);
     }
   }
 
-  // 2. If API-Football fails or is not configured, try football-data.org
+  // 2. If API-Football fails, try football-data.org (Secondary)
   if (API_KEY_FD) {
     try {
-        console.log('🔄 Trying to fetch matches from football-data.org...');
-        const response = await fetch(`${API_URL_FD}/matches`, {
-            headers: { 'X-Auth-Token': API_KEY_FD }
-        });
-        if (!response.ok) throw new Error(`football-data.org request failed with status ${response.status}`);
-        const data = await response.json();
-        const matches = transformFootballDataMatches(data);
-        if (matches.length > 0) {
-            console.log('✅ Success using football-data.org');
-            return { matches, source: 'football-data.org' };
+        const fdCodes = leagueIds.map(id => API_FOOTBALL_TO_FD_CODE[id]).filter(Boolean).join(',');
+        if (fdCodes) {
+            console.log(`🔄 Trying to fetch matches from football-data.org for competitions: ${fdCodes}...`);
+            const response = await fetch(`${API_URL_FD}/matches?competitions=${fdCodes}`, {
+                headers: { 'X-Auth-Token': API_KEY_FD }
+            });
+            if (!response.ok) throw new Error(`football-data.org request failed with status ${response.status}`);
+            const data = await response.json();
+            const matches = transformFootballDataMatches(data);
+            if (matches.length > 0) {
+                console.log('✅ Success using football-data.org');
+                return { matches, source: 'football-data.org' };
+            }
         }
     } catch (error) {
         console.warn('⚠️ football-data.org failed:', (error as Error).message);
     }
   }
 
-  // 3. If all live sources fail, use mock data
-  console.warn('⚠️ All data sources failed, using mock data.');
+  // 3. If all live sources fail, use mock data (Tertiary)
+  console.warn('⚠️ All live data sources failed, using mock data.');
   const filteredMocks = leagueIds.length > 0 ? mockMatches.filter(m => leagueIds.includes(m.leagueId!)) : mockMatches;
-  return { matches: filteredMocks, source: 'Mock Data' };
+  return { matches: filteredMocks.map(m => ({ ...m, source: 'Mock Data' })), source: 'Mock Data' };
 };
 
 // Fetches all current leagues and groups them by country for the filter component.
@@ -252,6 +273,9 @@ const getTeamSeasonStats = async (teamId: number, leagueId: number, season: numb
 }
 
 export const getMatchById = async (id: string): Promise<Match | undefined> => {
+  // For now, getMatchById only supports API-Football, as football-data.org doesn't provide
+  // the same richness of data for the analysis page. This prevents errors when clicking
+  // on a match card that came from the secondary source.
   if (!API_KEY_AF) {
       console.warn("API key not available for getMatchById, falling back to mock data.");
       return mockMatches.find(match => match.id === id);
