@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import MatchCard from '@/components/dashboard/match-card';
-import { getMatches, getLeaguesGroupedByCountry, searchFixturesByTeamName } from '@/lib/data';
+import { getMatches, getLeaguesGroupedByCountry } from '@/lib/data';
 import { Match } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import MatchCardSkeleton from '@/components/dashboard/match-card-skeleton';
@@ -15,7 +15,7 @@ import type { CountryLeagueData } from '@/components/dashboard/country-league-fi
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardHeader, CardContent } from '@/components/ui/card';
 
 function NoMatchesFound({ hasActiveFilters, isSearching, searchTerm }: { hasActiveFilters: boolean; isSearching: boolean; searchTerm: string }) {
     return (
@@ -34,8 +34,8 @@ function NoMatchesFound({ hasActiveFilters, isSearching, searchTerm }: { hasActi
     );
 }
 
-// Default leagues to show on first load
-const DEFAULT_LEAGUE_IDS = ['39', '140', '135', '78', '61']; // Premier League, La Liga, Serie A, Bundesliga, Ligue 1
+// Default leagues to show on first load (ESPN Slugs)
+const DEFAULT_LEAGUE_IDS = ['eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1'];
 
 export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([]);
@@ -46,24 +46,22 @@ export default function DashboardPage() {
   const [timeFilter, setTimeFilter] = useState('all');
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>(DEFAULT_LEAGUE_IDS);
   const [dataSource, setDataSource] = useState<string>('');
-  const [isSearching, setIsSearching] = useState(false);
   
   const { toast } = useToast();
 
   // --- DATA FETCHING ---
 
-  // 1. Fetch initial filter data (countries/leagues)
   useEffect(() => {
     async function loadFilterData() {
       setLoadingFilters(true);
-      console.log('📥 Loading leagues...');
       try {
         const leagues = await getLeaguesGroupedByCountry();
-        if (leagues.length === 0 && process.env.NEXT_PUBLIC_FOOTBALL_API_KEY) {
-            toast({ variant: "destructive", title: "Live Data API Error", description: "Could not fetch live league data. Using fallbacks." });
-        }
-        console.log(`📥 Leagues received: ${leagues.length} countries`);
         setCountryLeagueData(leagues);
+        if (leagues.length > 0) {
+            setDataSource("ESPN Core API");
+        } else {
+            toast({ variant: "destructive", title: "API Error", description: "Could not fetch league data." });
+        }
       } catch (error) {
         console.error("Failed to load filter data", error);
         toast({ variant: "destructive", title: "Error Loading Filters", description: "Could not load country and league filters." });
@@ -75,78 +73,34 @@ export default function DashboardPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   
-  // 2. Fetch matches based on search term (debounced)
   useEffect(() => {
-    const handler = setTimeout(async () => {
-      const trimmedSearch = searchTerm.trim();
-      if (!trimmedSearch) {
-        setIsSearching(false);
-        // Re-fetch matches for selected leagues when search is cleared
-        if(selectedLeagues.length > 0) {
-          const { matches: fetchedMatches, source } = await getMatches(selectedLeagues);
-          setMatches(fetchedMatches);
-          setDataSource(source);
-        } else {
-          // If no leagues are selected, fetch default
-           const { matches: fetchedMatches, source } = await getMatches(DEFAULT_LEAGUE_IDS);
-           setMatches(fetchedMatches);
-           setDataSource(source);
-        }
-        return;
+      if (selectedLeagues.length === 0) {
+          setMatches([]);
+          return;
       }
-
-      setIsSearching(true);
       setLoadingMatches(true);
-      try {
-        const { matches: foundMatches, source } = await searchFixturesByTeamName(trimmedSearch);
-        setMatches(foundMatches);
-        setDataSource(source);
-      } catch (error) {
-        console.error("Failed to search matches:", error);
-        toast({ variant: "destructive", title: "Search Error", description: "Could not perform search." });
-        setMatches([]);
-      } finally {
-        setLoadingMatches(false);
-      }
-    }, 500); // 500ms debounce
-
-    return () => clearTimeout(handler);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchTerm]);
-
-  // 3. Fetch matches based on selected leagues
-  const fetchMatchesForLeagues = useCallback(async (leagues: string[]) => {
-      // Don't fetch if a search is active
-      if (searchTerm.trim()) return;
-
-      setLoadingMatches(true);
-      try {
-        const { matches: fetchedMatches, source } = await getMatches(leagues);
-        setMatches(fetchedMatches);
-        setDataSource(source);
-      } catch (error) {
-        console.error("Failed to fetch matches for selected leagues", error);
-        toast({ variant: "destructive", title: "Error Fetching Matches", description: "Could not load matches for the selected leagues." });
-        setMatches([]);
-      } finally {
-        setLoadingMatches(false);
-      }
-  }, [searchTerm, toast]);
-
-  useEffect(() => {
-      // Only fetch if there's no active search
-      if (!isSearching) {
-        fetchMatchesForLeagues(selectedLeagues);
-      }
-  }, [selectedLeagues, isSearching, fetchMatchesForLeagues]);
+      getMatches(selectedLeagues)
+          .then(({ matches: fetchedMatches, source }) => {
+              setMatches(fetchedMatches);
+              setDataSource(source);
+          })
+          .catch(error => {
+              console.error("Failed to fetch matches for selected leagues", error);
+              toast({ variant: "destructive", title: "Error Fetching Matches", description: "Could not load matches for the selected leagues." });
+              setMatches([]);
+          })
+          .finally(() => {
+              setLoadingMatches(false);
+          });
+  }, [selectedLeagues, toast]);
   
   // --- MEMOIZED FILTERS ---
+  const filteredMatches = useMemo(() => {
+    let filtered = matches;
 
-  const upcomingMatches = useMemo(() => {
+    // Time Filter
     const now = new Date();
-    const upcoming = matches.filter(m => m.status === 'upcoming' || m.status === 'live');
-
-    const timeFiltered = upcoming.filter(match => {
+    filtered = filtered.filter(match => {
         if (timeFilter === 'all') return true;
         const matchDate = new Date(match.date);
         switch (timeFilter) {
@@ -158,16 +112,32 @@ export default function DashboardPage() {
         }
     });
 
-    return timeFiltered.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }, [matches, timeFilter]);
+    // Search term filter
+    if (searchTerm.trim()) {
+        const lowercasedSearch = searchTerm.toLowerCase();
+        filtered = filtered.filter(match => 
+            match.homeTeam.name.toLowerCase().includes(lowercasedSearch) ||
+            match.awayTeam.name.toLowerCase().includes(lowercasedSearch)
+        );
+    }
+    
+    return filtered;
+  }, [matches, timeFilter, searchTerm]);
+
+  const upcomingMatches = useMemo(() => {
+    return filteredMatches
+        .filter(m => m.status === 'upcoming' || m.status === 'live')
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  }, [filteredMatches]);
 
   const finishedMatches = useMemo(() => {
-    return matches
+    return filteredMatches
         .filter(m => m.status === 'finished')
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [matches]);
+  }, [filteredMatches]);
 
-  const hasActiveFilters = isSearching || (selectedLeagues.length > 0 && JSON.stringify(selectedLeagues.sort()) !== JSON.stringify(DEFAULT_LEAGUE_IDS.sort()));
+  const isSearching = searchTerm.trim().length > 0;
+  const hasActiveFilters = selectedLeagues.length > 0 && JSON.stringify(selectedLeagues.sort()) !== JSON.stringify(DEFAULT_LEAGUE_IDS.sort());
 
   return (
     <div className="container py-8">
@@ -220,7 +190,7 @@ export default function DashboardPage() {
                     )}
                 </div>
                 <div className="md:col-span-2">
-                    <Select value={timeFilter} onValueChange={setTimeFilter} disabled={isSearching}>
+                    <Select value={timeFilter} onValueChange={setTimeFilter}>
                         <SelectTrigger>
                             <SelectValue placeholder="Filter by time..." />
                         </SelectTrigger>
@@ -266,7 +236,7 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 ) : (
-                  <NoMatchesFound hasActiveFilters={hasActiveFilters} isSearching={isSearching} searchTerm={searchTerm} />
+                  <NoMatchesFound hasActiveFilters={hasActiveFilters || selectedLeagues.length > 0} isSearching={isSearching} searchTerm={searchTerm} />
                 )}
               </TabsContent>
               <TabsContent value="finished">
@@ -281,7 +251,7 @@ export default function DashboardPage() {
                     ))}
                   </div>
                 ) : (
-                    <NoMatchesFound hasActiveFilters={hasActiveFilters} isSearching={isSearching} searchTerm={searchTerm} />
+                    <NoMatchesFound hasActiveFilters={hasActiveFilters || selectedLeagues.length > 0} isSearching={isSearching} searchTerm={searchTerm} />
                 )}
               </TabsContent>
             </Tabs>

@@ -4,18 +4,6 @@ export const GenerateMatchInsightsInputSchema = z.object({
   homeTeamName: z.string().describe('The name of the home team.'),
   awayTeamName: z.string().describe('The name of the away team.'),
   matchDate: z.string().describe('The date of the match (e.g., "2024-12-25").'),
-  homeTeamForm: z
-    .string()
-    .describe('Summary of the home team\'s recent performance and form (e.g., "W-D-L-W-W").'),
-  awayTeamForm: z
-    .string()
-    .describe('Summary of the away team\'s recent performance and form (e.g., "L-L-D-W-L").'),
-  headToHeadRecords: z
-    .string()
-    .describe('Summary of historical head-to-head results between the two teams.'),
-  historicalMatchData: z
-    .string()
-    .describe('Other relevant historical match data, league positions, goal statistics, etc.'),
 });
 export type GenerateMatchInsightsInput = z.infer<typeof GenerateMatchInsightsInputSchema>;
 

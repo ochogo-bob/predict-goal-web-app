@@ -18,7 +18,7 @@ export interface TeamSeasonStats {
 
 export interface Match {
   id: string;
-  source: 'API-Football' | 'football-data.org' | 'Mock Data' | 'Mock Search' | 'Mock Search Fallback';
+  source: 'ESPN' | 'API-Football' | 'football-data.org';
   homeTeam: Team;
   awayTeam: Team;
   date: string; // ISO 8601 format
@@ -30,12 +30,12 @@ export interface Match {
   league?: string;
   leagueId?: string;
   country?: string;
-  // Data for AI Insights
-  homeTeamForm: string; // e.g., "W-D-L-W-W"
-  awayTeamForm: string;
-  headToHead: string; // e.g., "5 wins for Home, 3 for Away, 2 Draws"
-  historicalData: string; // Other relevant stats
-  keyInjuriesAndSuspensions: string[]; // New field for detailed analysis
+  // Data for AI Insights (now optional as it may not be available from all sources)
+  homeTeamForm?: string;
+  awayTeamForm?: string;
+  headToHead?: string;
+  historicalData?: string;
+  keyInjuriesAndSuspensions?: string[];
   homeTeamStats?: TeamSeasonStats;
   awayTeamStats?: TeamSeasonStats;
 }
