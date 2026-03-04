@@ -159,5 +159,3 @@ export default function AIInsightDialog({ match, isOpen, onOpenChange }: AIInsig
     </Dialog>
   );
 }
-
-    

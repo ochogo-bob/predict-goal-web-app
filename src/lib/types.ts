@@ -30,7 +30,7 @@ export interface Match {
   league?: string;
   leagueId?: string;
   country?: string;
-  // Data for AI Insights (now optional as it may not be available from all sources)
+  // Data for AI Insights
   homeTeamForm?: string;
   awayTeamForm?: string;
   headToHead?: string;

@@ -282,12 +282,17 @@ export default function MatchAnalysisPage() {
           const cached = await getCachedInsight(db, match.id);
           if (cached) {
             setInsights(cached);
+            setLoadingInsights(false);
             return;
           }
           const result = await getAIInsights({
             homeTeamName: match.homeTeam.name,
             awayTeamName: match.awayTeam.name,
             matchDate: new Date(match.date).toISOString().split('T')[0],
+            homeTeamForm: match.homeTeamForm,
+            awayTeamForm: match.awayTeamForm,
+            headToHeadRecords: match.headToHead,
+            historicalMatchData: match.historicalData,
           });
           setInsights(result);
           await cacheInsight(db, match.id, result);
