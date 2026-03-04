@@ -10,8 +10,9 @@ const API_KEY_AF = process.env.NEXT_PUBLIC_FOOTBALL_API_KEY;
 const API_URL_FD = 'https://api.football-data.org/v4';
 const API_KEY_FD = process.env.NEXT_PUBLIC_FOOTBALL_DATA_KEY;
 
-if (API_KEY_AF) console.log("✅ API-Football key loaded successfully.");
-if (API_KEY_FD) console.log("✅ Football-Data.org key loaded successfully.");
+// --- Startup Diagnostics ---
+console.log(API_KEY_AF ? "✅ API-Football key loaded successfully." : "❌ API-Football key not found.");
+console.log(API_KEY_FD ? "✅ Football-Data.org key loaded successfully." : "❌ Football-Data.org key not found.");
 
 
 // Mapping from API-Football League IDs to football-data.org Competition Codes
@@ -35,9 +36,8 @@ const API_FOOTBALL_TO_FD_CODE: Record<string, string> = {
 const getCurrentSeason = () => {
     const now = new Date();
     // The football season typically runs from August to May.
-    // If the current month is July or later (month is 0-indexed), the season is the current year.
-    // Otherwise, it's the previous year.
-    return now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+    // If the current month is June (month is 5) or later, the season is the current year.
+    return now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1;
 };
 
 // --- Data Transformation Functions ---
@@ -110,25 +110,32 @@ const transformFootballDataMatches = (data: any): Match[] => {
 
 async function fetchFromApiFootball(leagueIds: string[]): Promise<Match[]> {
     const season = getCurrentSeason();
+    // Fetch a 14-day window: 7 days past, 7 days future
     const fromDate = subDays(new Date(), 7).toISOString().split('T')[0];
     const toDate = addDays(new Date(), 7).toISOString().split('T')[0];
 
     const fetchFixtures = async (leagueId: string) => {
         const url = `${API_URL_AF}/fixtures?league=${leagueId}&season=${season}&from=${fromDate}&to=${toDate}`;
-        const response = await fetch(url, {
-            headers: { 'x-apisports-key': API_KEY_AF! }
-        });
+        console.log('🔵 API-Football Request:', url);
         
-        const data = await response.json();
-        
-        if (!response.ok) throw new Error(`API-Football request failed with status ${response.status}`);
-        const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
-        if (hasErrors || data.results === 0) {
-            console.log('API-Football Fixture Response (empty or error):', { url, status: response.status, results: data.results, errors: data.errors });
-            return []; // Return empty array instead of throwing to allow fallback
+        try {
+            const response = await fetch(url, { headers: { 'x-apisports-key': API_KEY_AF! }});
+            const data = await response.json();
+
+            console.log('🔵 API-Football Response:', { url, status: response.status, results: data.results, errors: data.errors });
+            
+            if (!response.ok) throw new Error(`API-Football request failed with status ${response.status}`);
+
+            const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
+            if (hasErrors || data.results === 0) {
+                console.log('API-Football Fixture Response (empty or error):', { url, status: response.status, results: data.results, errors: data.errors });
+                return []; 
+            }
+            return data.response;
+        } catch (error) {
+            console.error('🔵 API-Football Fetch failed:', error);
+            return [];
         }
-        
-        return data.response;
     };
     
     const allFixturesArrays = await Promise.all(leagueIds.map(fetchFixtures));
@@ -145,16 +152,27 @@ async function fetchFromFootballData(leagueIds: string[]): Promise<Match[]> {
     const fdCodes = leagueIds.map(id => API_FOOTBALL_TO_FD_CODE[id]).filter(Boolean).join(',');
     if (!fdCodes) return [];
 
-    const response = await fetch(`${API_URL_FD}/matches?competitions=${fdCodes}`, {
-        headers: { 'X-Auth-Token': API_KEY_FD! }
-    });
-    if (!response.ok) throw new Error(`football-data.org request failed with status ${response.status}`);
-    const data = await response.json();
-    return transformFootballDataMatches(data);
+    const url = `${API_URL_FD}/matches?competitions=${fdCodes}`;
+    console.log('🔴 Football-Data.org Request:', url);
+    
+    try {
+        const response = await fetch(url, { headers: { 'X-Auth-Token': API_KEY_FD! } });
+        const data = await response.json();
+        console.log('🔴 Football-Data.org Response:', { url, status: response.status, results: data.count, message: data.message });
+
+        if (!response.ok) throw new Error(`football-data.org request failed with status ${response.status}`);
+        return transformFootballDataMatches(data);
+
+    } catch (error) {
+        console.error('🔴 Football-Data.org Fetch failed:', error);
+        return [];
+    }
 }
 
 async function fetchFromMockData(leagueIds: string[]): Promise<Match[]> {
+    console.log('🟡 MockData Request: Filtering for leagues', leagueIds);
     const filteredMocks = leagueIds.length > 0 ? mockMatches.filter(m => leagueIds.includes(m.leagueId!)) : mockMatches;
+    console.log(`🟡 MockData Response: Found ${filteredMocks.length} matches.`);
     return Promise.resolve(filteredMocks.map(m => ({ ...m, source: 'Mock Data' })));
 }
 
@@ -168,7 +186,6 @@ const dataSources = [
 
 export const getMatches = async (leagueIds: string[] = []): Promise<{ matches: Match[], source: string }> => {
     for (const source of dataSources) {
-        // Skip sources that are not available or if no leagues are selected for API sources
         if (!source.isAvailable || (source.name !== 'Mock Data' && leagueIds.length === 0)) {
             continue;
         }
@@ -178,18 +195,17 @@ export const getMatches = async (leagueIds: string[] = []): Promise<{ matches: M
             const matches = await source.fetcher(leagueIds);
             
             if (matches && matches.length > 0) {
-                console.log(`✅ Success using ${source.name}`);
+                console.log(`✅ Success! Using ${source.name} for matches.`);
                 return { matches, source: source.name };
             } else {
                 console.log(`- No matches returned from ${source.name}. Trying next source.`);
             }
         } catch (error) {
             console.warn(`⚠️ ${source.name} failed:`, (error as Error).message);
-            // Continue to the next source
         }
     }
 
-    console.error("All data sources failed, including mock data. Returning empty array.");
+    console.error("All data sources failed. Returning empty array.");
     return { matches: [], source: 'No data available' };
 };
 
@@ -205,17 +221,17 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
     }
     try {
         const url = `${API_URL_AF}/leagues?season=${season}&current=true`;
-        const response = await fetch(url, {
-            headers: { 'x-apisports-key': API_KEY_AF }
-        });
-        
+        console.log('🔵 API-Football Request (Leagues):', url);
+        const response = await fetch(url, { headers: { 'x-apisports-key': API_KEY_AF } });
         const data = await response.json();
-
+        
+        console.log('🔵 API-Football Response (Leagues):', { url, status: response.status, results: data.results, errors: data.errors });
         if (!response.ok) throw new Error(`Failed to fetch leagues, status: ${response.status}`);
+        
         const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
         if (hasErrors || data.results === 0) {
-            console.log('API-Football League Response (empty or error):', { url, status: response.status, results: data.results, errors: data.errors });
-            return mockLeaguesGroupedByCountry; // Fallback to mocks
+            console.warn('API-Football returned no leagues, falling back to mock data.');
+            return mockLeaguesGroupedByCountry;
         }
 
         const countryMap = new Map<string, CountryLeagueData>();
@@ -240,13 +256,13 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
             });
         }
         
-        const sortedData = Array.from(countryMap.values());
-        
+        const sortedData = Array.from(countryMap.values()).sort((a,b) => a.name.localeCompare(b.name));
+        console.log(`✅ Success! Fetched ${sortedData.length} countries for filter panel.`);
         return sortedData;
 
     } catch (error) {
-        console.error("Error fetching leagues for filter:", (error as Error).message);
-        return mockLeaguesGroupedByCountry; // Fallback to mocks
+        console.error("Error fetching leagues for filter, falling back to mocks:", (error as Error).message);
+        return mockLeaguesGroupedByCountry;
     }
 };
 
@@ -291,12 +307,15 @@ export const getMatchById = async (id: string): Promise<Match | undefined> => {
   }
 
   try {
-      const response = await fetch(`${API_URL_AF}/fixtures?id=${id}`, {
-          headers: { 'x-apisports-key': API_KEY_AF }
-      });
-       if (!response.ok) throw new Error(`Failed to fetch match ${id}`);
-        const data = await response.json();
-        if ((data.errors && Object.keys(data.errors).length > 0 && !Array.isArray(data.errors)) || (Array.isArray(data.errors) && data.errors.length > 0) || data.results === 0) {
+      const url = `${API_URL_AF}/fixtures?id=${id}`;
+      console.log('🔵 API-Football Request (Match by ID):', url);
+      const response = await fetch(url, { headers: { 'x-apisports-key': API_KEY_AF } });
+      const data = await response.json();
+      console.log('🔵 API-Football Response (Match by ID):', { url, status: response.status, results: data.results, errors: data.errors });
+      
+      if (!response.ok) throw new Error(`Failed to fetch match ${id}`);
+        const hasErrors = data.errors && (Object.keys(data.errors).length > 0 && !Array.isArray(data.errors)) || (Array.isArray(data.errors) && data.errors.length > 0);
+        if (hasErrors || data.results === 0) {
             throw new Error(`API-Football error for match ${id}: ${JSON.stringify(data.errors)}`);
         }
 
@@ -321,7 +340,7 @@ export const getMatchById = async (id: string): Promise<Match | undefined> => {
       return transformedMatch;
 
   } catch (error) {
-      console.error(`Error fetching match by ID ${id}:`, (error as Error).message);
+      console.error(`Error fetching match by ID ${id}, falling back to mocks:`, (error as Error).message);
       const mockMatch = mockMatches.find(match => match.id === id);
       if (mockMatch) return {...mockMatch, source: 'Mock Data'};
       return undefined;
@@ -343,29 +362,31 @@ export const searchFixturesByTeamName = async (teamName: string): Promise<{ matc
 
     try {
         const season = getCurrentSeason();
-        const teamResponse = await fetch(`${API_URL_AF}/teams?search=${teamName}`, {
-            headers: { 'x-apisports-key': API_KEY_AF }
-        });
+        const teamSearchUrl = `${API_URL_AF}/teams?search=${teamName}`;
+        console.log('🔵 API-Football Request (Team Search):', teamSearchUrl);
+        const teamResponse = await fetch(teamSearchUrl, { headers: { 'x-apisports-key': API_KEY_AF } });
+        
         if (!teamResponse.ok) throw new Error(`API-Football teams search failed with status ${teamResponse.status}`);
         const teamData = await teamResponse.json();
+        console.log('🔵 API-Football Response (Team Search):', { url: teamSearchUrl, status: teamResponse.status, results: teamData.results });
 
         if (teamData.results === 0) {
              return { matches: [], source: 'API-Football' };
         }
 
         const teamId = teamData.response[0]?.team?.id;
-
         if (!teamId) {
              return { matches: [], source: 'API-Football' };
         }
         
-        const fixturesResponse = await fetch(`${API_URL_AF}/fixtures?team=${teamId}&season=${season}`, {
-            headers: { 'x-apisports-key': API_KEY_AF }
-        });
+        const fixturesUrl = `${API_URL_AF}/fixtures?team=${teamId}&season=${season}`;
+        console.log('🔵 API-Football Request (Fixtures by Team):', fixturesUrl);
+        const fixturesResponse = await fetch(fixturesUrl, { headers: { 'x-apisports-key': API_KEY_AF } });
 
         if (!fixturesResponse.ok) throw new Error(`API-Football fixtures fetch failed with status ${fixturesResponse.status}`);
         const fixturesData = await fixturesResponse.json();
-
+        console.log('🔵 API-Football Response (Fixtures by Team):', { url: fixturesUrl, status: fixturesResponse.status, results: fixturesData.results });
+        
         let matches = transformApiFootballMatches(fixturesData.response);
         
         const searchWords = teamName.toLowerCase().split(' ').filter(Boolean);
@@ -379,7 +400,7 @@ export const searchFixturesByTeamName = async (teamName: string): Promise<{ matc
         return { matches, source: 'API-Football' };
 
     } catch (error) {
-        console.warn('⚠️ API-Football search failed:', (error as Error).message);
+        console.warn('⚠️ API-Football search failed, falling back to mock search:', (error as Error).message);
         const lowerCaseSearch = teamName.toLowerCase();
         const searchWords = lowerCaseSearch.split(' ').filter(Boolean);
         const filtered = mockMatches.filter(m => {

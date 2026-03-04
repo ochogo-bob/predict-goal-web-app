@@ -1,13 +1,13 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import MatchCard from '@/components/dashboard/match-card';
 import { getMatches, getLeaguesGroupedByCountry, searchFixturesByTeamName } from '@/lib/data';
 import { Match } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import MatchCardSkeleton from '@/components/dashboard/match-card-skeleton';
 import { Input } from '@/components/ui/input';
-import { BarChart, Search } from 'lucide-react';
+import { BarChart, Search, X } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isToday, isTomorrow, isWithinInterval, addHours, addDays } from 'date-fns';
 import CountryLeagueFilter from '@/components/dashboard/country-league-filter';
@@ -16,28 +16,28 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 
-function NoMatchesFound({ hasActiveFilters, isSearching }: { hasActiveFilters: boolean; isSearching: boolean }) {
+function NoMatchesFound({ hasActiveFilters, isSearching, searchTerm }: { hasActiveFilters: boolean; isSearching: boolean; searchTerm: string }) {
     return (
         <div className="text-center py-16 text-muted-foreground">
             <Search className="mx-auto h-12 w-12" />
             <h3 className="mt-4 text-lg font-semibold">No Matches Found</h3>
             <p className="mt-2 text-sm">
                 {isSearching
-                    ? "Your search did not return any results from the API."
+                    ? `Your search for "${searchTerm}" did not return any results.`
                     : hasActiveFilters
                     ? "Try adjusting or clearing your filters."
-                    : "There are no matches available for the selected leagues."
+                    : "There are no matches available for the selected leagues in the current time window."
                 }
             </p>
         </div>
     );
 }
 
+// Default leagues to show on first load
 const DEFAULT_LEAGUE_IDS = ['39', '140', '135', '78', '61']; // Premier League, La Liga, Serie A, Bundesliga, Ligue 1
 
 export default function DashboardPage() {
-  const [allFetchedMatches, setAllFetchedMatches] = useState<Match[]>([]);
-  const [displayedMatches, setDisplayedMatches] = useState<Match[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
   const [countryLeagueData, setCountryLeagueData] = useState<CountryLeagueData[]>([]);
   const [loadingMatches, setLoadingMatches] = useState(true);
   const [loadingFilters, setLoadingFilters] = useState(true);
@@ -45,30 +45,27 @@ export default function DashboardPage() {
   const [timeFilter, setTimeFilter] = useState('all');
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>(DEFAULT_LEAGUE_IDS);
   const [dataSource, setDataSource] = useState<string>('');
-  const { toast } = useToast();
   const [isSearching, setIsSearching] = useState(false);
+  
+  const { toast } = useToast();
 
-  // Fetch initial filter data (countries/leagues)
+  // --- DATA FETCHING ---
+
+  // 1. Fetch initial filter data (countries/leagues)
   useEffect(() => {
     async function loadFilterData() {
       setLoadingFilters(true);
+      console.log('📥 Loading leagues...');
       try {
         const leagues = await getLeaguesGroupedByCountry();
         if (leagues.length === 0 && process.env.NEXT_PUBLIC_FOOTBALL_API_KEY) {
-            toast({
-                variant: "destructive",
-                title: "Live Data API Error",
-                description: "Could not fetch live league data. Using fallbacks.",
-            });
+            toast({ variant: "destructive", title: "Live Data API Error", description: "Could not fetch live league data. Using fallbacks." });
         }
+        console.log(`📥 Leagues received: ${leagues.length} countries`);
         setCountryLeagueData(leagues);
       } catch (error) {
         console.error("Failed to load filter data", error);
-        toast({
-            variant: "destructive",
-            title: "Error Loading Filters",
-            description: "Could not load country and league filters.",
-        });
+        toast({ variant: "destructive", title: "Error Loading Filters", description: "Could not load country and league filters." });
       } finally {
         setLoadingFilters(false);
       }
@@ -77,96 +74,65 @@ export default function DashboardPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   
-  // Effect for fetching matches based on selected leagues
+  // 2. Fetch matches based on search term (debounced)
   useEffect(() => {
-    async function fetchMatchesForSelection() {
-      if (selectedLeagues.length === 0) {
-        setAllFetchedMatches([]);
+    const handler = setTimeout(async () => {
+      const trimmedSearch = searchTerm.trim();
+      if (!trimmedSearch) {
+        setIsSearching(false);
+        // Re-fetch matches for selected leagues when search is cleared
+        const { matches: fetchedMatches, source } = await getMatches(selectedLeagues);
+        setMatches(fetchedMatches);
+        setDataSource(source);
         return;
       }
+
+      setIsSearching(true);
       setLoadingMatches(true);
       try {
-        const { matches: fetchedMatches, source } = await getMatches(selectedLeagues);
-        setAllFetchedMatches(fetchedMatches);
+        const { matches: foundMatches, source } = await searchFixturesByTeamName(trimmedSearch);
+        setMatches(foundMatches);
         setDataSource(source);
       } catch (error) {
-        console.error("Failed to fetch matches for selected leagues", error);
-        toast({
-            variant: "destructive",
-            title: "Error Fetching Matches",
-            description: "Could not load matches for the selected leagues.",
-        });
-        setAllFetchedMatches([]);
+        console.error("Failed to search matches:", error);
+        toast({ variant: "destructive", title: "Search Error", description: "Could not perform search." });
+        setMatches([]);
       } finally {
         setLoadingMatches(false);
       }
-    }
-    
-    // Only fetch by league if search is not active
-    if (!searchTerm.trim()) {
-      fetchMatchesForSelection();
-    }
-  
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedLeagues]);
-
-  // Effect for handling search queries (API only) or local filtering
-  useEffect(() => {
-    const handler = setTimeout(async () => {
-      const trimmedSearch = searchTerm.trim().toLowerCase();
-      setIsSearching(!!trimmedSearch);
-
-      if (!trimmedSearch) {
-        // If search is cleared, restore displayed matches from the main fetched list
-        setDisplayedMatches(allFetchedMatches);
-        return;
-      }
-      
-      // First, try to filter locally
-      const localSearchResults = allFetchedMatches.filter(match => 
-          match.homeTeam.name.toLowerCase().includes(trimmedSearch) ||
-          match.awayTeam.name.toLowerCase().includes(trimmedSearch)
-      );
-
-      if (localSearchResults.length > 0) {
-          setDisplayedMatches(localSearchResults);
-      } else {
-          // If no local results, then hit the API
-          setLoadingMatches(true);
-          try {
-              const { matches: foundMatches, source } = await searchFixturesByTeamName(trimmedSearch);
-              setDisplayedMatches(foundMatches);
-              setDataSource(source);
-              if (foundMatches.length === 0) {
-                  toast({
-                      title: "No Results",
-                      description: `No matches found for "${searchTerm.trim()}".`,
-                  });
-              }
-          } catch (error) {
-              console.error("Failed to search matches:", error);
-              toast({ variant: "destructive", title: "Search Error", description: "Could not perform search." });
-              setDisplayedMatches([]);
-          } finally {
-              setLoadingMatches(false);
-          }
-      }
-    }, 300); // 300ms debounce
+    }, 500); // 500ms debounce
 
     return () => clearTimeout(handler);
-  }, [searchTerm, allFetchedMatches, toast]);
+  }, [searchTerm, selectedLeagues, toast]);
 
+  // 3. Fetch matches based on selected leagues
+  const fetchMatchesForLeagues = useCallback(async (leagues: string[]) => {
+      // Don't fetch if a search is active
+      if (searchTerm.trim()) return;
 
-  // When not searching, displayed matches are all fetched matches
+      setLoadingMatches(true);
+      try {
+        const { matches: fetchedMatches, source } = await getMatches(leagues);
+        setMatches(fetchedMatches);
+        setDataSource(source);
+      } catch (error) {
+        console.error("Failed to fetch matches for selected leagues", error);
+        toast({ variant: "destructive", title: "Error Fetching Matches", description: "Could not load matches for the selected leagues." });
+        setMatches([]);
+      } finally {
+        setLoadingMatches(false);
+      }
+  }, [searchTerm, toast]);
+
   useEffect(() => {
-    if (!isSearching) {
-      setDisplayedMatches(allFetchedMatches);
-    }
-  }, [allFetchedMatches, isSearching]);
+      fetchMatchesForLeagues(selectedLeagues);
+  }, [selectedLeagues, fetchMatchesForLeagues]);
+  
+  // --- MEMOIZED FILTERS ---
 
   const upcomingMatches = useMemo(() => {
     const now = new Date();
-    const upcoming = displayedMatches.filter(m => m.status === 'upcoming' || m.status === 'live');
+    const upcoming = matches.filter(m => m.status === 'upcoming' || m.status === 'live');
 
     const timeFiltered = upcoming.filter(match => {
         if (timeFilter === 'all') return true;
@@ -181,19 +147,20 @@ export default function DashboardPage() {
     });
 
     return timeFiltered.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }, [displayedMatches, timeFilter]);
+  }, [matches, timeFilter]);
 
   const finishedMatches = useMemo(() => {
-    return displayedMatches
+    return matches
         .filter(m => m.status === 'finished')
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [displayedMatches]);
+  }, [matches]);
 
-  const hasActiveFilters = isSearching || (selectedLeagues.length > 0 && selectedLeagues.length !== DEFAULT_LEAGUE_IDS.length);
+  const hasActiveFilters = isSearching || (selectedLeagues.length > 0 && JSON.stringify(selectedLeagues.sort()) !== JSON.stringify(DEFAULT_LEAGUE_IDS.sort()));
 
   return (
     <div className="container py-8">
       <div className="grid lg:grid-cols-[300px_1fr] gap-8">
+        {/* --- Sidebar --- */}
         <aside className="hidden lg:block">
            {loadingFilters ? (
             <div className="space-y-4">
@@ -209,6 +176,7 @@ export default function DashboardPage() {
            )}
         </aside>
 
+        {/* --- Main Content --- */}
         <main>
           <div className="flex flex-col space-y-6">
             <div className="flex justify-between items-center">
@@ -221,18 +189,24 @@ export default function DashboardPage() {
               )}
             </div>
             
+            {/* --- Filter Controls --- */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 border rounded-lg bg-card">
                 <div className="relative md:col-span-2">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
-                        placeholder="Search teams (local first, then API)..."
+                        placeholder="Search teams via API..."
                         className="pl-10"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
+                    {searchTerm && (
+                        <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2">
+                            <X className="h-5 w-5 text-muted-foreground hover:text-foreground" />
+                        </button>
+                    )}
                 </div>
                 <div className="md:col-span-2">
-                    <Select value={timeFilter} onValueChange={setTimeFilter}>
+                    <Select value={timeFilter} onValueChange={setTimeFilter} disabled={isSearching}>
                         <SelectTrigger>
                             <SelectValue placeholder="Filter by time..." />
                         </SelectTrigger>
@@ -247,6 +221,7 @@ export default function DashboardPage() {
                 </div>
             </div>
             
+            {/* --- Mobile Filter --- */}
             <div className="lg:hidden">
               {loadingFilters ? (
                  <Skeleton className="h-48 w-full" />
@@ -259,6 +234,7 @@ export default function DashboardPage() {
               )}
             </div>
 
+            {/* --- Match Tabs & Grid --- */}
             <Tabs defaultValue="upcoming" className="w-full">
               <TabsList>
                 <TabsTrigger value="upcoming">Upcoming ({upcomingMatches.length})</TabsTrigger>
@@ -272,11 +248,11 @@ export default function DashboardPage() {
                 ) : upcomingMatches.length > 0 ? (
                   <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 mt-6">
                     {upcomingMatches.map(match => (
-                      <MatchCard key={match.id} match={match} />
+                      <MatchCard key={`${match.id}-${match.source}`} match={match} />
                     ))}
                   </div>
                 ) : (
-                  <NoMatchesFound hasActiveFilters={hasActiveFilters} isSearching={isSearching} />
+                  <NoMatchesFound hasActiveFilters={hasActiveFilters} isSearching={isSearching} searchTerm={searchTerm} />
                 )}
               </TabsContent>
               <TabsContent value="finished">
@@ -287,11 +263,11 @@ export default function DashboardPage() {
                 ) : finishedMatches.length > 0 ? (
                   <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 mt-6">
                     {finishedMatches.map(match => (
-                      <MatchCard key={match.id} match={match} />
+                      <MatchCard key={`${match.id}-${match.source}`} match={match} />
                     ))}
                   </div>
                 ) : (
-                    <NoMatchesFound hasActiveFilters={hasActiveFilters} isSearching={isSearching} />
+                    <NoMatchesFound hasActiveFilters={hasActiveFilters} isSearching={isSearching} searchTerm={searchTerm} />
                 )}
               </TabsContent>
             </Tabs>
