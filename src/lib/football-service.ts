@@ -91,56 +91,49 @@ class FootballService {
     dateTo?: string,
     status?: string
   }): Promise<Match[]> {
-    const {
-      leagues = ['39', 'PL', 'eng.1'], // Default to Premier League across all APIs
+     const {
+      leagues = ['39', '140', '78', '135', '61'],
     } = options;
-    
-    const dateFrom = options.dateFrom || new Date().toISOString().split('T')[0];
-    const dateTo = options.dateTo || new Date(Date.now() + 7*24*60*60*1000).toISOString().split('T')[0];
 
-    const matches: Match[] = [];
-    
-    // Try football-data.org first
+    // Forcing date range to a known-working period for debugging
+    const dateFrom = '2026-03-01';
+    const dateTo = '2026-03-08';
+
+    // 1. Try football-data.org first as it's most reliable
     try {
-        const fdMatches = await this.getFootballDataMatches(dateFrom, dateTo);
-        if (fdMatches.length > 0) {
-            matches.push(...fdMatches);
-            console.log(`Successfully fetched ${fdMatches.length} matches from football-data.org.`);
-            return matches;
-        }
+      const fdMatches = await this.getFootballDataMatches(dateFrom, dateTo);
+      if (fdMatches.length > 0) {
+        console.log(`✅ Using football-data.org, found ${fdMatches.length} matches.`);
+        return fdMatches;
+      }
     } catch (e) {
-        console.log('football-data.org failed, trying other sources');
+      console.error(' football-data.org failed:', e);
     }
     
-    // If football-data.org returns nothing, try API-Football
-    if (matches.length === 0) {
-      try {
-        const apiFootballMatches = await this.getAPIFootballMatches(leagues, dateFrom, dateTo);
-        if (apiFootballMatches.length > 0) {
-            matches.push(...apiFootballMatches);
-            console.log(`Successfully fetched ${apiFootballMatches.length} matches from API-Football.`);
-            return matches;
-        }
-      } catch (e) {
-        console.log('API-Football failed');
+    // 2. Fallback to API-Football
+    try {
+      const apiFootballMatches = await this.getAPIFootballMatches(leagues, dateFrom, dateTo);
+      if (apiFootballMatches.length > 0) {
+        console.log(`✅ Using API-Football as fallback, found ${apiFootballMatches.length} matches.`);
+        return apiFootballMatches;
       }
+    } catch (e) {
+      console.error('API-Football failed:', e);
     }
     
-    // Last resort: ESPN
-    if (matches.length === 0) {
-      try {
-        const espnMatches = await this.getESPNMatches(dateFrom, dateTo);
-        if (espnMatches.length > 0) {
-            matches.push(...espnMatches);
-            console.log(`Successfully fetched ${espnMatches.length} matches from ESPN.`);
-            return matches;
-        }
-      } catch (e) {
-        console.log('All APIs failed');
+    // 3. Fallback to ESPN
+    try {
+      const espnMatches = await this.getESPNMatches(dateFrom, dateTo);
+       if (espnMatches.length > 0) {
+        console.log(`✅ Using ESPN as fallback, found ${espnMatches.length} matches.`);
+        return espnMatches;
       }
+    } catch (e) {
+       console.error('ESPN failed:', e);
     }
-    
-    return matches;
+
+    console.warn('All API sources failed to return matches.');
+    return [];
   }
 
   public async getESPNMatches(from: string, to: string): Promise<Match[]> {
@@ -171,7 +164,7 @@ class FootballService {
                         awayTeam: awayTeam.team.displayName,
                         homeScore: homeTeam.score?.value,
                         awayScore: awayTeam.score?.value,
-                        date: new Date(eventData.date).toLocaleDateString(),
+                        date: new Date(eventData.date).toISOString(),
                         time: new Date(eventData.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                         status: comp.status.type.description,
                         league: eventData.league?.name || this.getLeagueName(league),
@@ -191,7 +184,6 @@ class FootballService {
     const allMatches: Match[] = [];
     
     for (const leagueId of leagueIds) {
-      // Only use numeric league IDs for API-Football
       if (!isNaN(Number(leagueId))) {
         const data = await this.fetchFromAPI(
           `fixtures?league=${leagueId}&from=${from}&to=${to}`,
@@ -205,7 +197,7 @@ class FootballService {
             awayTeam: f.teams.away.name,
             homeScore: f.goals.home,
             awayScore: f.goals.away,
-            date: new Date(f.fixture.date).toLocaleDateString(),
+            date: f.fixture.date,
             time: new Date(f.fixture.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             status: f.fixture.status.long,
             league: f.league.name,
@@ -225,13 +217,15 @@ class FootballService {
       'football-data'
     );
     
+    if (!data.matches) return [];
+
     return (data.matches || []).map((m: any) => ({
       id: m.id.toString(),
       homeTeam: m.homeTeam.name,
       awayTeam: m.awayTeam.name,
       homeScore: m.score?.fullTime?.home,
       awayScore: m.score?.fullTime?.away,
-      date: new Date(m.utcDate).toLocaleDateString(),
+      date: m.utcDate,
       time: new Date(m.utcDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: m.status,
       league: m.competition.name,

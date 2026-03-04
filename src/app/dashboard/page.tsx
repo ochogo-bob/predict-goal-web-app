@@ -1,17 +1,20 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { footballService } from '@/lib/data';
-import { Match, CountryLeagueData } from '@/lib/types';
+import { footballService } from '@/lib/football-service';
+import type { Match } from '@/lib/football-service';
 import MatchCard from '@/components/dashboard/match-card';
 import MatchCardSkeleton from '@/components/dashboard/match-card-skeleton';
 import { Badge } from '@/components/ui/badge';
 import CountryLeagueFilter from '@/components/dashboard/country-league-filter';
+import type { CountryLeagueData } from '@/components/dashboard/country-league-filter';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 export default function Dashboard() {
   const [matches, setMatches] = useState<Match[]>([]);
@@ -27,22 +30,10 @@ export default function Dashboard() {
     async function loadData() {
       setLoading(true);
       setLoadingFilters(true);
-
-      // Fetch filter data first
+      
+      // Fetch matches first
       try {
-        const leagueData = await footballService.getLeaguesGroupedByCountry(['England', 'Spain', 'Italy', 'Germany', 'France']);
-        setFilterData(leagueData);
-      } catch (error) {
-        console.error("Could not fetch league data", error);
-      } finally {
-        setLoadingFilters(false);
-      }
-
-      // Fetch matches
-      try {
-        const matchesData = await footballService.getMatches({
-            leagues: ['39', '140', '78', '135', '61'], // Premier League, La Liga, Bundesliga, Serie A, Ligue 1
-        });
+        const matchesData = await footballService.getMatches({});
         setMatches(matchesData);
         if (matchesData.length > 0) {
           setDataSource(matchesData[0].source);
@@ -52,53 +43,33 @@ export default function Dashboard() {
       } finally {
         setLoading(false);
       }
+
+      // Fetch filter data
+      try {
+        // This is a placeholder, will be replaced with a proper implementation
+        const leagueData = await Promise.resolve([]);
+        setFilterData(leagueData);
+      } catch (error) {
+        console.error("Could not fetch league data", error);
+      } finally {
+        setLoadingFilters(false);
+      }
     }
     loadData();
   }, []);
-
-  // Effect to re-fetch matches when filters change
+  
+  // Debug log for matches
   useEffect(() => {
-    async function fetchFilteredMatches() {
-      if (selectedLeagues.length > 0) {
-        setLoading(true);
-        try {
-          const matchesData = await footballService.getMatches({ leagues: selectedLeagues });
-          setMatches(matchesData);
-           if (matchesData.length > 0) {
-            setDataSource(matchesData[0].source);
-          }
-        } catch (error) {
-          console.error("Could not fetch filtered matches", error);
-        } finally {
-          setLoading(false);
-        }
-      }
+    console.log('📊 Current matches:', matches.length);
+    if(matches.length > 0) {
+      console.log('📋 First match:', matches[0]);
     }
-    fetchFilteredMatches();
-  }, [selectedLeagues]);
+  }, [matches]);
 
-  // Effect for search functionality
-  useEffect(() => {
-      async function fetchSearchedMatches() {
-          if(debouncedSearchQuery) {
-              setLoading(true);
-              try {
-                  const matchesData = await footballService.getMatches({search: debouncedSearchQuery});
-                  setMatches(matchesData);
-                  if (matchesData.length > 0) {
-                    setDataSource(matchesData[0].source);
-                  }
-              } catch (error) {
-                  console.error("Could not fetch searched matches", error);
-              } finally {
-                  setLoading(false);
-              }
-          }
-      }
-      fetchSearchedMatches();
-  }, [debouncedSearchQuery]);
 
-  const displayedMatches = matches;
+  const displayedMatches = matches.filter(match => 
+    searchQuery ? match.homeTeam.toLowerCase().includes(searchQuery.toLowerCase()) || match.awayTeam.toLowerCase().includes(searchQuery.toLowerCase()) : true
+  );
 
   return (
     <div className="container mx-auto p-4">
@@ -150,7 +121,21 @@ export default function Dashboard() {
               {displayedMatches.length > 0 ? (
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                       {displayedMatches.map(match => (
-                          <MatchCard key={`${match.id}-${match.source}`} match={match} />
+                          // MatchCard expects a different data structure, so we adapt it here.
+                          // This is a temporary solution.
+                          <div key={match.id} className="border p-4 rounded-lg shadow-sm bg-card">
+                             <div className="flex justify-between items-center">
+                                <div className="font-bold w-2/5 truncate">{match.homeTeam}</div>
+                                <div className="text-muted-foreground text-sm">vs</div>
+                                <div className="font-bold w-2/5 truncate text-right">{match.awayTeam}</div>
+                             </div>
+                             <div className="text-center text-sm text-muted-foreground mt-2">
+                                {new Date(match.date).toLocaleDateString()}
+                             </div>
+                             <div className="text-center text-xs text-muted-foreground mt-1">
+                                {match.league}
+                             </div>
+                          </div>
                       ))}
                   </div>
               ) : (
@@ -161,6 +146,11 @@ export default function Dashboard() {
             </>
           )}
         </main>
+      </div>
+       <div className="fixed bottom-4 right-4">
+        <Button asChild>
+            <Link href="/debug/api-compare">API-Compare Tool</Link>
+        </Button>
       </div>
     </div>
   );
