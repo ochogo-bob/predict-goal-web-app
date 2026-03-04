@@ -100,19 +100,19 @@ class FootballService {
 
     const matches: Match[] = [];
     
-    // Try ESPN first (fastest, no limits)
+    // Try football-data.org first
     try {
-      const espnMatches = await this.getESPNMatches(dateFrom, dateTo);
-      if (espnMatches.length > 0) {
-        matches.push(...espnMatches);
-        console.log(`Successfully fetched ${espnMatches.length} matches from ESPN.`);
-        return matches;
-      }
+        const fdMatches = await this.getFootballDataMatches(dateFrom, dateTo);
+        if (fdMatches.length > 0) {
+            matches.push(...fdMatches);
+            console.log(`Successfully fetched ${fdMatches.length} matches from football-data.org.`);
+            return matches;
+        }
     } catch (e) {
-      console.log('ESPN failed, trying other sources');
+        console.log('football-data.org failed, trying other sources');
     }
     
-    // If ESPN returns nothing, try API-Football
+    // If football-data.org returns nothing, try API-Football
     if (matches.length === 0) {
       try {
         const apiFootballMatches = await this.getAPIFootballMatches(leagues, dateFrom, dateTo);
@@ -126,13 +126,13 @@ class FootballService {
       }
     }
     
-    // Last resort: football-data.org
+    // Last resort: ESPN
     if (matches.length === 0) {
       try {
-        const fdMatches = await this.getFootballDataMatches(dateFrom, dateTo);
-        if (fdMatches.length > 0) {
-            matches.push(...fdMatches);
-            console.log(`Successfully fetched ${fdMatches.length} matches from football-data.org.`);
+        const espnMatches = await this.getESPNMatches(dateFrom, dateTo);
+        if (espnMatches.length > 0) {
+            matches.push(...espnMatches);
+            console.log(`Successfully fetched ${espnMatches.length} matches from ESPN.`);
             return matches;
         }
       } catch (e) {
@@ -148,37 +148,44 @@ class FootballService {
     const allMatches: Match[] = [];
     
     for (const league of leagues) {
-      // Note: ESPN Core API doesn't support date ranges for events, so we fetch recent/upcoming.
-      const data = await this.fetchFromAPI(`leagues/${league}/events?limit=50`, 'espn');
-      
-      if (data?.items) {
-        for(const eventRef of data.items) {
-            const eventData = await (await fetch(eventRef.$ref)).json();
-            const comp = eventData.competitions[0];
-            if (!comp) continue;
-            const homeTeam = comp.competitors.find((c:any) => c.homeAway === 'home');
-            const awayTeam = comp.competitors.find((c:any) => c.homeAway === 'away');
-            if (!homeTeam || !awayTeam) continue;
+        try {
+            const data = await this.fetchFromAPI(`${league}/events`, 'espn');
+            if (data?.items) {
+                for (const eventRef of data.items) {
+                    const url = new URL(eventRef.$ref);
+                    const eventPath = url.pathname.replace('/v3/sports/football/', '');
+                    
+                    const eventData = await this.fetchFromAPI(eventPath, 'espn');
+                    if (!eventData || !eventData.competitions) continue;
 
-             allMatches.push({
-              id: eventData.id,
-              homeTeam: homeTeam.team.name,
-              awayTeam: awayTeam.team.name,
-              homeScore: homeTeam.score?.value,
-              awayScore: awayTeam.score?.value,
-              date: new Date(eventData.date).toLocaleDateString(),
-              time: new Date(eventData.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              status: comp.status.type.description,
-              league: this.getLeagueName(league),
-              leagueId: league,
-              source: 'espn'
-            });
+                    const comp = eventData.competitions[0];
+                    if (!comp) continue;
+
+                    const homeTeam = comp.competitors.find((c: any) => c.homeAway === 'home');
+                    const awayTeam = comp.competitors.find((c: any) => c.homeAway === 'away');
+                    if (!homeTeam || !awayTeam) continue;
+
+                    allMatches.push({
+                        id: eventData.id,
+                        homeTeam: homeTeam.team.displayName,
+                        awayTeam: awayTeam.team.displayName,
+                        homeScore: homeTeam.score?.value,
+                        awayScore: awayTeam.score?.value,
+                        date: new Date(eventData.date).toLocaleDateString(),
+                        time: new Date(eventData.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                        status: comp.status.type.description,
+                        league: eventData.league?.name || this.getLeagueName(league),
+                        leagueId: league,
+                        source: 'espn'
+                    });
+                }
+            }
+        } catch (error) {
+            console.error(`Failed to fetch matches for league ${league} from ESPN:`, error);
         }
-      }
     }
-    
     return allMatches;
-  }
+}
 
   public async getAPIFootballMatches(leagueIds: string[], from: string, to: string): Promise<Match[]> {
     const allMatches: Match[] = [];

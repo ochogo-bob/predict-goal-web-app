@@ -57,6 +57,13 @@ export default function Header() {
                       {link.label}
                     </Link>
                   ))}
+                   <Link
+                      href="/debug/api-compare"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      API Compare Tool
+                    </Link>
                 </nav>
               </SheetContent>
             </Sheet>
@@ -96,7 +103,14 @@ export default function Header() {
         <div className="flex flex-1 items-center justify-end gap-2">
           <ThemeToggle />
           {loading ? null : user ? (
-            <UserNav user={user} />
+            <>
+              <div className="hidden md:flex">
+                 <Button asChild variant="outline" size="sm">
+                    <Link href="/debug/api-compare">API-Compare Tool</Link>
+                </Button>
+              </div>
+              <UserNav user={user} />
+            </>
           ) : (
             <>
               <Button variant="ghost" asChild>

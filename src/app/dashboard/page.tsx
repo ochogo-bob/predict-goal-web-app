@@ -1,56 +1,104 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { footballService, Match, League } from '@/lib/football-service';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import Image from 'next/image';
-import { Skeleton } from '@/components/ui/skeleton';
+import { footballService } from '@/lib/data';
+import { Match, CountryLeagueData } from '@/lib/types';
+import MatchCard from '@/components/dashboard/match-card';
+import MatchCardSkeleton from '@/components/dashboard/match-card-skeleton';
 import { Badge } from '@/components/ui/badge';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
+import CountryLeagueFilter from '@/components/dashboard/country-league-filter';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Input } from '@/components/ui/input';
+import { Search } from 'lucide-react';
+import { useDebounce } from '@/hooks/use-debounce';
 
 export default function Dashboard() {
   const [matches, setMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
   const [dataSource, setDataSource] = useState('');
-  const [leagues, setLeagues] = useState<League[]>([]);
+  const [filterData, setFilterData] = useState<CountryLeagueData[]>([]);
+  const [loadingFilters, setLoadingFilters] = useState(true);
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>([]);
-
+  const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   useEffect(() => {
     async function loadData() {
       setLoading(true);
-      
-      // Load leagues for filter
-      const leaguesData = await footballService.getLeaguesByCountry('England');
-      setLeagues(leaguesData);
+      setLoadingFilters(true);
 
-      // Load matches
-      const matchesData = await footballService.getMatches({});
-      setMatches(matchesData);
-      
-      // Identify source from first match
-      if (matchesData.length > 0) {
-        setDataSource(matchesData[0].source);
+      // Fetch filter data first
+      try {
+        const leagueData = await footballService.getLeaguesGroupedByCountry(['England', 'Spain', 'Italy', 'Germany', 'France']);
+        setFilterData(leagueData);
+      } catch (error) {
+        console.error("Could not fetch league data", error);
+      } finally {
+        setLoadingFilters(false);
       }
-      
-      setLoading(false);
+
+      // Fetch matches
+      try {
+        const matchesData = await footballService.getMatches({
+            leagues: ['39', '140', '78', '135', '61'], // Premier League, La Liga, Bundesliga, Serie A, Ligue 1
+        });
+        setMatches(matchesData);
+        if (matchesData.length > 0) {
+          setDataSource(matchesData[0].source);
+        }
+      } catch (error) {
+        console.error("Could not fetch match data", error);
+      } finally {
+        setLoading(false);
+      }
     }
-    
     loadData();
   }, []);
 
-  const handleLeagueSelection = (leagueId: string) => {
-    setSelectedLeagues(prev => 
-      prev.includes(leagueId) 
-        ? prev.filter(id => id !== leagueId)
-        : [...prev, leagueId]
-    );
-  };
-  
-  const filteredMatches = matches.filter(match => 
-    selectedLeagues.length === 0 || selectedLeagues.includes(match.leagueId || '')
-  );
+  // Effect to re-fetch matches when filters change
+  useEffect(() => {
+    async function fetchFilteredMatches() {
+      if (selectedLeagues.length > 0) {
+        setLoading(true);
+        try {
+          const matchesData = await footballService.getMatches({ leagues: selectedLeagues });
+          setMatches(matchesData);
+           if (matchesData.length > 0) {
+            setDataSource(matchesData[0].source);
+          }
+        } catch (error) {
+          console.error("Could not fetch filtered matches", error);
+        } finally {
+          setLoading(false);
+        }
+      }
+    }
+    fetchFilteredMatches();
+  }, [selectedLeagues]);
+
+  // Effect for search functionality
+  useEffect(() => {
+      async function fetchSearchedMatches() {
+          if(debouncedSearchQuery) {
+              setLoading(true);
+              try {
+                  const matchesData = await footballService.getMatches({search: debouncedSearchQuery});
+                  setMatches(matchesData);
+                  if (matchesData.length > 0) {
+                    setDataSource(matchesData[0].source);
+                  }
+              } catch (error) {
+                  console.error("Could not fetch searched matches", error);
+              } finally {
+                  setLoading(false);
+              }
+          }
+      }
+      fetchSearchedMatches();
+  }, [debouncedSearchQuery]);
+
+  const displayedMatches = matches;
 
   return (
     <div className="container mx-auto p-4">
@@ -64,63 +112,56 @@ export default function Dashboard() {
             </Badge>
         )}
       </div>
-      
-      <div className="grid lg:grid-cols-[300px_1fr] gap-8">
-        <aside>
+
+      <div className="grid lg:grid-cols-[300px_1fr] gap-8 items-start">
+        <aside className="hidden lg:block">
+           {loadingFilters ? (
             <Card>
-                <CardHeader>
-                    <CardTitle>Filter by League</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="space-y-2">
-                    {leagues.length > 0 ? leagues.map(league => (
-                        <div key={league.id} className="flex items-center">
-                        <input type="checkbox" id={league.id} className="mr-2" onChange={() => handleLeagueSelection(league.id)} checked={selectedLeagues.includes(league.id)} />
-                        <label htmlFor={league.id} className="flex items-center cursor-pointer">
-                            {league.logo && (
-                                <Image src={league.logo} alt={league.name} width={16} height={16} className="mr-2 bg-white rounded-full object-contain" />
-                            )}
-                            <span className="text-sm">{league.name}</span>
-                        </label>
-                        </div>
-                    )) : (
-                        <p className="text-sm text-muted-foreground">No leagues found.</p>
-                    )}
-                    </div>
-                </CardContent>
+              <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
+              <CardContent className="space-y-4">
+                 {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+              </CardContent>
             </Card>
+           ) : (
+             <CountryLeagueFilter 
+                data={filterData} 
+                selectedLeagues={selectedLeagues} 
+                onSelectedLeaguesChange={setSelectedLeagues}
+             />
+           )}
         </aside>
 
-        <main>
-            {loading ? (
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-28 w-full" />)}
-                </div>
-            ) : (
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {filteredMatches.length > 0 ? filteredMatches.map(match => (
-                    <Card key={`${match.id}-${match.source}`} className="flex flex-col justify-between">
-                        <CardHeader>
-                            <CardTitle className="text-base truncate">{match.homeTeam} vs {match.awayTeam}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-sm text-muted-foreground">
-                            <p>{match.league}</p>
-                            <p>{match.date} • {match.time}</p>
-                            <p>Status: {match.status}</p>
-                        </CardContent>
-                    </Card>
-                )) : (
-                    <p className="col-span-full text-center text-muted-foreground">No matches found for the selected criteria.</p>
-                )}
-                </div>
-            )}
+        <main className="space-y-6">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Input 
+              placeholder="Search for a team..."
+              className="pl-10"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          {loading ? (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {[...Array(6)].map((_, i) => <MatchCardSkeleton key={i} />)}
+              </div>
+          ) : (
+            <>
+              {displayedMatches.length > 0 ? (
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                      {displayedMatches.map(match => (
+                          <MatchCard key={`${match.id}-${match.source}`} match={match} />
+                      ))}
+                  </div>
+              ) : (
+                  <p className="col-span-full text-center text-muted-foreground py-16">
+                    {searchQuery ? `No matches found for "${searchQuery}"` : "No matches found for the selected criteria."}
+                  </p>
+              )}
+            </>
+          )}
         </main>
       </div>
-       <div className="fixed bottom-4 right-4">
-            <Button asChild>
-                <Link href="/debug/api-compare">API-Compare Tool</Link>
-            </Button>
-       </div>
     </div>
   );
 }

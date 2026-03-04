@@ -7,7 +7,8 @@ export async function GET(
 ) {
   const path = params.path.join('/');
   const searchParams = request.nextUrl.searchParams.toString();
-  const url = `https://sports.core.api.espn.com/v3/sports/soccer/${path}${searchParams ? '?' + searchParams : ''}`;
+  // Corrected the base URL to include the /sports/football path for the ESPN API.
+  const url = `https://sports.core.api.espn.com/v3/sports/football/${path}${searchParams ? '?' + searchParams : ''}`;
   
   try {
     const response = await fetch(url);
