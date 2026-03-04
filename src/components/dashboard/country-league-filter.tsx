@@ -56,8 +56,8 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
         }
     }
     
-    const sortedData = data;
-    console.log('📊 Countries loaded:', data);
+    // Sort data alphabetically by country name
+    const sortedData = [...data].sort((a, b) => a.name.localeCompare(b.name));
 
     return (
         <div>
@@ -77,9 +77,9 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
                                 <div className="flex items-center justify-between w-full">
                                     <div className="flex items-center gap-2">
                                         {country.flag && <Image src={country.flag} alt={country.name} width={20} height={15} />}
-                                        <span>{country.name}</span>
+                                        <span className="truncate max-w-[150px]">{country.name}</span>
                                     </div>
-                                    <Badge variant="secondary" className="mr-2">{country.matchCount}</Badge>
+                                    <Badge variant="secondary" className="mr-2">{country.leagues.length}</Badge>
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent>
@@ -103,7 +103,7 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
                                             />
                                             <label htmlFor={league.id} className="flex-1 text-sm text-muted-foreground cursor-pointer flex items-center gap-2">
                                                  <Image src={league.logo} alt={league.name} width={16} height={16} className="bg-white rounded-full"/>
-                                                {league.name}
+                                                <span className="truncate">{league.name}</span>
                                             </label>
                                             <Badge variant="outline" className="text-xs">{league.type}</Badge>
                                         </div>

@@ -18,7 +18,7 @@ export interface TeamSeasonStats {
 
 export interface Match {
   id: string;
-  source: 'API-Football' | 'football-data.org' | 'Mock Data';
+  source: 'API-Football' | 'football-data.org' | 'Mock Data' | 'Mock Search' | 'Mock Search Fallback';
   homeTeam: Team;
   awayTeam: Team;
   date: string; // ISO 8601 format

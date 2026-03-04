@@ -113,33 +113,24 @@ export default function DashboardPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLeagues]);
 
-  // Effect for handling search queries (local first, then API)
+  // Effect for handling search queries (API only)
   useEffect(() => {
     const handler = setTimeout(async () => {
       const trimmedSearch = searchTerm.trim();
       setIsSearching(!!trimmedSearch);
 
       if (!trimmedSearch) {
-        // If search is cleared, restore displayed matches from the main fetched list
-        setDisplayedMatches(allFetchedMatches);
+        // If search is cleared, restore displayed matches by re-running the league selection effect
+        setDisplayedMatches(allFetchedMatches); // optimistically show old matches
+        setSelectedLeagues(prev => [...prev]); // trigger league fetch effect
         return;
       }
-
-      // 1. Attempt local search first
-      const lowerCaseSearch = trimmedSearch.toLowerCase();
-      const localResults = allFetchedMatches.filter(match => 
-          `${match.homeTeam.name} ${match.awayTeam.name}`.toLowerCase().includes(lowerCaseSearch)
-      );
-
-      if (localResults.length > 0) {
-          setDisplayedMatches(localResults);
-          return; // Found locally, no need for API call
-      }
       
-      // 2. If no local results, fall back to API search
       setLoadingMatches(true);
       try {
         const { matches: foundMatches, source } = await searchFixturesByTeamName(trimmedSearch);
+        // We set both allFetchedMatches and displayedMatches here to unify the state
+        setAllFetchedMatches(foundMatches);
         setDisplayedMatches(foundMatches);
         setDataSource(source);
         if (foundMatches.length === 0) {
@@ -151,6 +142,7 @@ export default function DashboardPage() {
       } catch (error) {
         console.error("Failed to search matches:", error);
         toast({ variant: "destructive", title: "Search Error", description: "Could not perform search." });
+        setAllFetchedMatches([]);
         setDisplayedMatches([]);
       } finally {
         setLoadingMatches(false);
@@ -159,7 +151,7 @@ export default function DashboardPage() {
     }, 500); // 500ms debounce
 
     return () => clearTimeout(handler);
-  }, [searchTerm, allFetchedMatches, toast]);
+  }, [searchTerm, toast]);
 
 
   const upcomingMatches = useMemo(() => {
@@ -223,7 +215,7 @@ export default function DashboardPage() {
                 <div className="relative md:col-span-2">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
-                        placeholder="Search teams (local first, then API)..."
+                        placeholder="Search teams (triggers API search)..."
                         className="pl-10"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
