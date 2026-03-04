@@ -249,20 +249,19 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
                     matchCount: 0
                 });
             }
-
-            countryMap.get(countryName)!.leagues.push({
+            
+            const countryData = countryMap.get(countryName)!;
+            countryData.leagues.push({
                 id: String(item.league.id),
                 name: item.league.name,
                 logo: item.league.logo,
                 type: item.league.type,
             });
+            countryData.matchCount = countryData.leagues.length;
         }
         
         const sortedData = Array.from(countryMap.values()).sort((a,b) => a.name.localeCompare(b.name));
-        sortedData.forEach(country => {
-            country.matchCount = country.leagues.length;
-        });
-
+        
         return sortedData;
 
     } catch (error) {

@@ -57,6 +57,7 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
     }
     
     const sortedData = data;
+    console.log('📊 Countries loaded:', data);
 
     return (
         <div>
