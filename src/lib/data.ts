@@ -1,6 +1,5 @@
 import { Match, TeamSeasonStats } from '@/lib/types';
 import type { CountryLeagueData } from '@/components/dashboard/country-league-filter';
-import { mockLeaguesGroupedByCountry, mockMatches } from './mock-data';
 import { addDays, subDays } from 'date-fns';
 import { validateFixture } from './fixture-validator';
 
@@ -181,24 +180,16 @@ async function fetchFromFootballData(leagueIds: string[]): Promise<Match[]> {
     }
 }
 
-async function fetchFromMockData(leagueIds: string[]): Promise<Match[]> {
-    console.log('🟡 MockData Request: Filtering for leagues', leagueIds);
-    const filteredMocks = leagueIds.length > 0 ? mockMatches.filter(m => leagueIds.includes(m.leagueId!)) : mockMatches;
-    console.log(`🟡 MockData Response: Found ${filteredMocks.length} matches.`);
-    return Promise.resolve(filteredMocks.map(m => ({ ...m, source: 'Mock Data' })));
-}
-
 // --- Main Data Fetching Orchestrator ---
 
 const dataSources = [
     { name: 'API-Football', fetcher: fetchFromApiFootball, isAvailable: !!API_KEY_AF },
     { name: 'football-data.org', fetcher: fetchFromFootballData, isAvailable: !!API_KEY_FD },
-    { name: 'Mock Data', fetcher: fetchFromMockData, isAvailable: true }
 ];
 
 export const getMatches = async (leagueIds: string[] = []): Promise<{ matches: Match[], source: string }> => {
     for (const source of dataSources) {
-        if (!source.isAvailable || (source.name !== 'Mock Data' && leagueIds.length === 0)) {
+        if (!source.isAvailable || leagueIds.length === 0) {
             continue;
         }
 
@@ -217,7 +208,7 @@ export const getMatches = async (leagueIds: string[] = []): Promise<{ matches: M
         }
     }
 
-    console.error("All data sources failed. Returning empty array.");
+    console.error("All live data sources failed. Returning empty array.");
     return { matches: [], source: 'No data available' };
 };
 
@@ -228,8 +219,8 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
     const season = getCurrentSeason();
 
     if (!API_KEY_AF) {
-        console.warn("API-Football key not available for leagues, returning mock data.");
-        return Promise.resolve(mockLeaguesGroupedByCountry);
+        console.warn("API-Football key not available for leagues. Returning empty array.");
+        return [];
     }
     try {
         const url = `${API_URL_AF}/leagues?season=${season}&current=true`;
@@ -242,8 +233,8 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
         
         const hasErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length > 0 : Object.keys(data.errors).length > 0);
         if (hasErrors || data.results === 0) {
-            console.warn('API-Football returned no leagues, falling back to mock data.');
-            return mockLeaguesGroupedByCountry;
+            console.warn('API-Football returned no leagues, returning empty array.');
+            return [];
         }
 
         const countryMap = new Map<string, CountryLeagueData>();
@@ -272,8 +263,8 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
         return sortedData;
 
     } catch (error) {
-        console.error("Error fetching leagues for filter, falling back to mocks:", (error as Error).message);
-        return mockLeaguesGroupedByCountry;
+        console.error("Error fetching leagues for filter, returning empty array:", (error as Error).message);
+        return [];
     }
 };
 
@@ -311,9 +302,7 @@ const getTeamSeasonStats = async (teamId: number, leagueId: number): Promise<Tea
 
 export const getMatchById = async (id: string): Promise<Match | undefined> => {
   if (!API_KEY_AF) {
-      console.warn("API key not available for getMatchById, falling back to mock data.");
-      const mockMatch = mockMatches.find(match => match.id === id);
-      if (mockMatch) return {...mockMatch, source: 'Mock Data'};
+      console.warn("API key not available for getMatchById. No data will be fetched.");
       return undefined;
   }
 
@@ -351,9 +340,7 @@ export const getMatchById = async (id: string): Promise<Match | undefined> => {
       return transformedMatch;
 
   } catch (error) {
-      console.error(`Error fetching match by ID ${id}, falling back to mocks:`, (error as Error).message);
-      const mockMatch = mockMatches.find(match => match.id === id);
-      if (mockMatch) return {...mockMatch, source: 'Mock Data'};
+      console.error(`Error fetching match by ID ${id}, no fallback available:`, (error as Error).message);
       return undefined;
   }
 };
@@ -361,14 +348,8 @@ export const getMatchById = async (id: string): Promise<Match | undefined> => {
 
 export const searchFixturesByTeamName = async (teamName: string): Promise<{ matches: Match[], source: string }> => {
     if (!API_KEY_AF) {
-        console.warn("API-Football key not available for team search, falling back to mock data.");
-        const lowerCaseSearch = teamName.toLowerCase();
-        const searchWords = lowerCaseSearch.split(' ').filter(Boolean);
-        const filtered = mockMatches.filter(m => {
-            const matchText = `${m.homeTeam.name} ${m.awayTeam.name}`.toLowerCase();
-            return searchWords.every(word => matchText.includes(word));
-        });
-        return { matches: filtered.map(m => ({ ...m, source: 'Mock Data' })), source: 'Mock Search' };
+        console.warn("API-Football key not available for team search. Returning empty results.");
+        return { matches: [], source: 'No data available' };
     }
 
     try {
@@ -413,13 +394,7 @@ export const searchFixturesByTeamName = async (teamName: string): Promise<{ matc
         return { matches, source: 'API-Football' };
 
     } catch (error) {
-        console.warn('⚠️ API-Football search failed, falling back to mock search:', (error as Error).message);
-        const lowerCaseSearch = teamName.toLowerCase();
-        const searchWords = lowerCaseSearch.split(' ').filter(Boolean);
-        const filtered = mockMatches.filter(m => {
-            const matchText = `${m.homeTeam.name} ${m.awayTeam.name}`.toLowerCase();
-            return searchWords.every(word => matchText.includes(word));
-        });
-        return { matches: filtered.map(m => ({ ...m, source: 'Mock Data' })), source: 'Mock Search Fallback' };
+        console.warn('⚠️ API-Football search failed. No fallback available:', (error as Error).message);
+        return { matches: [], source: 'No data available' };
     }
 }
