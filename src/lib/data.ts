@@ -2,6 +2,7 @@ import { Match, TeamSeasonStats } from '@/lib/types';
 import type { CountryLeagueData } from '@/components/dashboard/country-league-filter';
 import { mockLeaguesGroupedByCountry, mockMatches } from './mock-data';
 import { addDays, subDays } from 'date-fns';
+import { validateFixture } from './fixture-validator';
 
 // --- API Configuration ---
 const API_URL_AF = 'https://v3.football.api-sports.io';
@@ -36,7 +37,8 @@ const API_FOOTBALL_TO_FD_CODE: Record<string, string> = {
 const getCurrentSeason = () => {
     const now = new Date();
     // The football season typically runs from August to May.
-    // If we are past June, the season is the current year. Otherwise it's the previous year.
+    // If we are in July or later, the season is the current year. Otherwise it's the previous year.
+    // For API-Football, the season parameter is the starting year (e.g., 2023 for the 2023-2024 season).
     return now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
 };
 
@@ -54,7 +56,17 @@ const mapApiStatusAF = (apiStatus: string): Match['status'] => {
 
 const transformApiFootballMatches = (fixtures: any[]): Match[] => {
     if (!fixtures) return [];
-    return fixtures.map((fixture: any) => ({
+
+    const validFixtures = fixtures.filter(fixture => {
+        const validatable = {
+            homeTeam: { name: fixture.teams.home.name },
+            awayTeam: { name: fixture.teams.away.name },
+            date: fixture.fixture.date,
+        };
+        return validateFixture(validatable);
+    });
+
+    return validFixtures.map((fixture: any) => ({
         id: String(fixture.fixture.id),
         source: 'API-Football',
         homeTeam: {
