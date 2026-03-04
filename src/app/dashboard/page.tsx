@@ -35,7 +35,7 @@ function NoMatchesFound({ hasActiveFilters, isSearching, searchTerm }: { hasActi
 }
 
 // Default leagues to show on first load (ESPN Slugs)
-const DEFAULT_LEAGUE_IDS = ['eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1'];
+const DEFAULT_LEAGUE_IDS = ['eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.champions'];
 
 export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([]);
@@ -60,11 +60,11 @@ export default function DashboardPage() {
         if (leagues.length > 0) {
             setDataSource("ESPN Core API");
         } else {
-            toast({ variant: "destructive", title: "API Error", description: "Could not fetch league data." });
+            toast({ variant: "destructive", title: "API Error", description: "Could not fetch league data from the source." });
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error("Failed to load filter data", error);
-        toast({ variant: "destructive", title: "Error Loading Filters", description: "Could not load country and league filters." });
+        toast({ variant: "destructive", title: "Error Loading Filters", description: error.message || "Could not load country and league filters." });
       } finally {
         setLoadingFilters(false);
       }

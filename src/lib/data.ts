@@ -13,11 +13,24 @@ const LEAGUE_COUNTRY_MAP: Record<string, { country: string, flag: string | null 
     'eng.fa': { country: 'England', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/eng.png' },
     'eng.league_cup': { country: 'England', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/eng.png' },
     'esp.1': { country: 'Spain', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/esp.png' },
+    'esp.2': { country: 'Spain', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/esp.png' },
+    'esp.copa_del_rey': { country: 'Spain', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/esp.png' },
     'ger.1': { country: 'Germany', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/ger.png' },
+    'ger.2': { country: 'Germany', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/ger.png' },
+    'ger.dfb_pokal': { country: 'Germany', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/ger.png' },
     'ita.1': { country: 'Italy', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/ita.png' },
+    'ita.2': { country: 'Italy', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/ita.png' },
+    'ita.coppa_italia': { country: 'Italy', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/ita.png' },
     'fra.1': { country: 'France', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/fra.png' },
+    'fra.2': { country: 'France', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/fra.png' },
+    'fra.coupe_de_france': { country: 'France', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/fra.png' },
+    'por.1': { country: 'Portugal', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/por.png' },
+    'ned.1': { country: 'Netherlands', flag: 'https://a.espncdn.com/i/teamlogos/countries/500/ned.png' },
     'uefa.champions': { country: 'International', flag: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png' },
     'uefa.europa': { country: 'International', flag: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png' },
+    'uefa.europa.conf': { country: 'International', flag: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png' },
+    'fifa.world': { country: 'International', flag: null },
+    'uefa.euro': { country: 'International', flag: null },
 };
 
 
@@ -128,16 +141,9 @@ export const getMatches = async (leagueSlugs: string[]): Promise<{ matches: Matc
         results.forEach(result => {
              if(result.items) {
                  allEvents.push(...result.items);
-                 // Assuming all items in a response are from the same league
-                 if (result.items.length > 0) {
-                    // This is a bit of a hack as the event itself doesn't contain the league name
-                    // A better approach would be to fetch league names separately and map them.
-                    // For now, we make an assumption.
-                 }
              }
         });
          
-        // A more robust way to get league names
         const leagueDetailsPromises = leagueSlugs.map(slug => fetch(`${ESPN_CORE_BASE_URL}/leagues/${slug}`).then(res => res.json()));
         const leagueDetails = await Promise.all(leagueDetailsPromises);
         leagueDetails.forEach(league => leagueNameMap[league.id] = league.name);
@@ -159,16 +165,8 @@ export const getMatches = async (leagueSlugs: string[]): Promise<{ matches: Matc
 
 export const getMatchById = async (id: string): Promise<Match | undefined> => {
   try {
-      // The ESPN Core API doesn't have a direct /events/{id} endpoint.
-      // We must construct the full URL. We assume the ID is the full $ref URL passed from the client.
-      // This is a simplification. A real app might need to search for the event.
-      // If the `id` is just the numerical ID, we can't do much.
-      // Let's assume the client passes the $ref URL as the ID.
       let eventUrl = id;
       if (!id.startsWith('http')) {
-        // This is a fallback guess, it will likely fail.
-        console.warn("getMatchById was called with a non-URL ID. This might not work with the ESPN API.");
-        // We can't know the league, so we can't construct the URL.
         return undefined;
       }
 
@@ -176,7 +174,11 @@ export const getMatchById = async (id: string): Promise<Match | undefined> => {
       if (!eventRes.ok) throw new Error("Failed to fetch event details");
       const eventData = await eventRes.json();
       
-      const leagueRes = await fetch(eventData.leagues[0].$ref);
+      const leagueRef = eventData.leagues?.[0]?.$ref;
+      if (!leagueRef) throw new Error("League reference not found in event data");
+      
+      const leagueRes = await fetch(leagueRef);
+      if (!leagueRes.ok) throw new Error("Failed to fetch league details");
       const leagueData = await leagueRes.json();
       
       const match = await transformEspnEvent({ $ref: eventUrl }, leagueData.name);
@@ -191,7 +193,5 @@ export const getMatchById = async (id: string): Promise<Match | undefined> => {
 
 
 export const searchFixturesByTeamName = async (teamName: string): Promise<{ matches: Match[], source: string }> => {
-    // This is a client-side search now, so this function is deprecated.
-    // Kept here to avoid breaking imports, but it does nothing.
     return { matches: [], source: 'ESPN' };
 }
