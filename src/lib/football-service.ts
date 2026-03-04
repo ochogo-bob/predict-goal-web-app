@@ -20,6 +20,8 @@ export interface League {
   name: string;
   country: string;
   logo?: string;
+  flag?: string;
+  type?: string;
   source: string;
 }
 
@@ -45,10 +47,9 @@ class FootballService {
   async getLeaguesByCountry(country: string): Promise<League[]> {
     const results: League[] = [];
     
-    // Try API-Football first (most comprehensive)
     try {
       const data = await this.fetchFromAPI(
-        `leagues?country=${encodeURIComponent(country)}&season=2025&current=true`,
+        `leagues?country=${encodeURIComponent(country)}&season=2025`,
         'api-football'
       );
       
@@ -58,14 +59,15 @@ class FootballService {
           name: item.league.name,
           country: item.country.name,
           logo: item.league.logo,
+          flag: item.country.flag,
+          type: item.league.type,
           source: 'api-football'
         })));
       }
     } catch (e) {
-      console.log('API-Football league fetch failed, trying football-data.org');
+      console.log('API-Football league fetch failed, trying football-data.org', e);
     }
     
-    // Fallback to football-data.org for major leagues
     if (results.length === 0) {
       const leagueCodes = ['PL', 'SA', 'PD', 'BL1', 'FL1', 'DED'];
       const leagueNames: Record<string, string> = {
@@ -95,11 +97,9 @@ class FootballService {
       leagues = ['39', '140', '78', '135', '61'],
     } = options;
 
-    // Forcing date range to a known-working period for debugging
     const dateFrom = '2026-03-01';
     const dateTo = '2026-03-08';
 
-    // 1. Try football-data.org first as it's most reliable
     try {
       const fdMatches = await this.getFootballDataMatches(dateFrom, dateTo);
       if (fdMatches.length > 0) {
@@ -110,7 +110,6 @@ class FootballService {
       console.error(' football-data.org failed:', e);
     }
     
-    // 2. Fallback to API-Football
     try {
       const apiFootballMatches = await this.getAPIFootballMatches(leagues, dateFrom, dateTo);
       if (apiFootballMatches.length > 0) {
@@ -121,7 +120,6 @@ class FootballService {
       console.error('API-Football failed:', e);
     }
     
-    // 3. Fallback to ESPN
     try {
       const espnMatches = await this.getESPNMatches(dateFrom, dateTo);
        if (espnMatches.length > 0) {
@@ -137,7 +135,6 @@ class FootballService {
   }
 
   public async getMatchById(matchId: string): Promise<Match | null> {
-    // Try football-data.org first
     try {
       const data = await this.fetchFromAPI(`matches/${matchId}`, 'football-data');
       if (data && !data.error) {
@@ -161,7 +158,6 @@ class FootballService {
       console.log(`football-data.org failed to get match by ID ${matchId}`, e);
     }
     
-    // Fallback to API-Football
     try {
       const data = await this.fetchFromAPI(`fixtures?id=${matchId}`, 'api-football');
       if (data && data.results > 0) {
