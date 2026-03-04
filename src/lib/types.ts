@@ -18,7 +18,7 @@ export interface TeamSeasonStats {
 
 export interface Match {
   id: string;
-  source: 'ESPN' | 'API-Football' | 'football-data.org';
+  source: string; // Use a generic string to accommodate different API source names
   homeTeam: Team;
   awayTeam: Team;
   date: string; // ISO 8601 format
