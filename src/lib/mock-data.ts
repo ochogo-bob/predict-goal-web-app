@@ -14,7 +14,6 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
       { id: "40", name: "Championship", logo: "https://media.api-sports.io/leagues/40.png", type: "League" },
       { id: "48", name: "League Cup", logo: "https://media.api-sports.io/leagues/48.png", type: "Cup" },
     ],
-    matchCount: 4,
   },
   {
     name: "Spain",
@@ -24,7 +23,6 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
       { id: "141", name: "Segunda División", logo: "https://media.api-sports.io/leagues/141.png", type: "League" },
       { id: "143", name: "Copa del Rey", logo: "https://media.api-sports.io/leagues/143.png", type: "Cup" },
     ],
-    matchCount: 3,
   },
   {
     name: "Italy",
@@ -34,7 +32,6 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
       { id: "136", name: "Serie B", logo: "https://media.api-sports.io/leagues/136.png", type: "League" },
       { id: "137", name: "Coppa Italia", logo: "https://media.api-sports.io/leagues/137.png", type: "Cup" },
     ],
-    matchCount: 3,
   },
   {
     name: "Germany",
@@ -44,7 +41,6 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
       { id: "79", name: "2. Bundesliga", logo: "https://media.api-sports.io/leagues/79.png", type: "League" },
       { id: "81", name: "DFB Pokal", logo: "https://media.api-sports.io/leagues/81.png", type: "Cup" },
     ],
-    matchCount: 3,
   },
   {
     name: "France",
@@ -54,7 +50,6 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
       { id: "62", name: "Ligue 2", logo: "https://media.api-sports.io/leagues/62.png", type: "League" },
       { id: "65", name: "Coupe de France", logo: "https://media.api-sports.io/leagues/65.png", type: "Cup" },
     ],
-    matchCount: 3,
   },
    {
       name: "International",
@@ -63,7 +58,6 @@ export const mockLeaguesGroupedByCountry: CountryLeagueData[] = [
           { id: "2", name: "UEFA Champions League", logo: "https://media.api-sports.io/leagues/2.png", type: "Cup" },
           { id: "3", name: "UEFA Europa League", logo: "https://media.api-sports.io/leagues/3.png", type: "Cup" }
       ],
-      matchCount: 2
   },
 ];
 

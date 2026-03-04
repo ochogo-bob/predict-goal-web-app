@@ -23,7 +23,6 @@ export type CountryLeagueData = {
     name: string;
     flag: string | null;
     leagues: LeagueInfo[];
-    matchCount: number; 
 };
 
 type FilterProps = {
@@ -47,12 +46,12 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
     }
 
     const handleCountryChange = (country: CountryLeagueData, checked: boolean) => {
-        const countryLeagues = country.leagues.map(l => l.id);
+        const countryLeagueIds = country.leagues.map(l => l.id);
         if(checked) {
-            const newSelection = [...new Set([...selectedLeagues, ...countryLeagues])];
+            const newSelection = [...new Set([...selectedLeagues, ...countryLeagueIds])];
             onSelectedLeaguesChange(newSelection);
         } else {
-            onSelectedLeaguesChange(selectedLeagues.filter(l => !countryLeagues.includes(l)));
+            onSelectedLeaguesChange(selectedLeagues.filter(l => !countryLeagueIds.includes(l)));
         }
     }
     
@@ -65,7 +64,7 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
                 <h4 className="font-semibold">Leagues by Country</h4>
                 {selectedLeagues.length > 0 && (
                     <Button variant="ghost" size="sm" onClick={() => onSelectedLeaguesChange([])}>
-                        <X className="mr-2 h-4 w-4" /> Clear
+                        <X className="mr-2 h-4 w-4" /> Clear All
                     </Button>
                 )}
             </div>
@@ -102,7 +101,7 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
                                                 onCheckedChange={(checked) => handleLeagueChange(league.id, !!checked)}
                                             />
                                             <label htmlFor={league.id} className="flex-1 text-sm text-muted-foreground cursor-pointer flex items-center gap-2">
-                                                 <Image src={league.logo} alt={league.name} width={16} height={16} className="bg-white rounded-full object-contain"/>
+                                                 <Image src={league.logo} alt={league.name} width={16} height={16} className="bg-white rounded-full object-contain p-0.5"/>
                                                 <span className="truncate">{league.name}</span>
                                             </label>
                                             <Badge variant="outline" className="text-xs">{league.type}</Badge>

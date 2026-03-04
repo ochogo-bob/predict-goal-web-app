@@ -36,8 +36,8 @@ const API_FOOTBALL_TO_FD_CODE: Record<string, string> = {
 const getCurrentSeason = () => {
     const now = new Date();
     // The football season typically runs from August to May.
-    // If the current month is June (month is 5) or later, the season is the current year.
-    return now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1;
+    // If we are past June, the season is the current year. Otherwise it's the previous year.
+    return now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
 };
 
 // --- Data Transformation Functions ---
@@ -45,10 +45,10 @@ const getCurrentSeason = () => {
 const mapApiStatusAF = (apiStatus: string): Match['status'] => {
   const finishedStatuses = ['FT', 'AET', 'PEN'];
   const upcomingStatuses = ['NS', 'TBD', 'PST'];
-  const liveStatuses = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT'];
+  const liveStatuses = ['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE'];
   if (finishedStatuses.includes(apiStatus)) return 'finished';
   if (upcomingStatuses.includes(apiStatus)) return 'upcoming';
-  if (liveStatuses.includes(apiStatus) || apiStatus === 'LIVE') return 'live';
+  if (liveStatuses.includes(apiStatus)) return 'live';
   return 'upcoming';
 };
 
@@ -243,7 +243,6 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
                     name: countryName,
                     flag: item.country.flag,
                     leagues: [],
-                    matchCount: 0 
                 });
             }
             
@@ -389,7 +388,9 @@ export const searchFixturesByTeamName = async (teamName: string): Promise<{ matc
         
         let matches = transformApiFootballMatches(fixturesData.response);
         
-        const searchWords = teamName.toLowerCase().split(' ').filter(Boolean);
+        // If the search term contains more than one word, perform a secondary local filter
+        // to increase relevance (e.g., search for "Man City" instead of just "Man").
+        const searchWords = teamName.toLowerCase().split(' ').filter(word => word.length > 2);
         if (searchWords.length > 1) {
             matches = matches.filter(match => {
                 const matchText = `${match.homeTeam.name} ${match.awayTeam.name}`.toLowerCase();

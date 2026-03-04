@@ -25,7 +25,7 @@ function NoMatchesFound({ hasActiveFilters, isSearching, searchTerm }: { hasActi
                 {isSearching
                     ? `Your search for "${searchTerm}" did not return any results.`
                     : hasActiveFilters
-                    ? "Try adjusting or clearing your filters."
+                    ? "Try adjusting or clearing your filters to find more matches."
                     : "There are no matches available for the selected leagues in the current time window."
                 }
             </p>
@@ -81,9 +81,16 @@ export default function DashboardPage() {
       if (!trimmedSearch) {
         setIsSearching(false);
         // Re-fetch matches for selected leagues when search is cleared
-        const { matches: fetchedMatches, source } = await getMatches(selectedLeagues);
-        setMatches(fetchedMatches);
-        setDataSource(source);
+        if(selectedLeagues.length > 0) {
+          const { matches: fetchedMatches, source } = await getMatches(selectedLeagues);
+          setMatches(fetchedMatches);
+          setDataSource(source);
+        } else {
+          // If no leagues are selected, fetch default
+           const { matches: fetchedMatches, source } = await getMatches(DEFAULT_LEAGUE_IDS);
+           setMatches(fetchedMatches);
+           setDataSource(source);
+        }
         return;
       }
 
@@ -103,7 +110,8 @@ export default function DashboardPage() {
     }, 500); // 500ms debounce
 
     return () => clearTimeout(handler);
-  }, [searchTerm, selectedLeagues, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchTerm]);
 
   // 3. Fetch matches based on selected leagues
   const fetchMatchesForLeagues = useCallback(async (leagues: string[]) => {
@@ -125,8 +133,11 @@ export default function DashboardPage() {
   }, [searchTerm, toast]);
 
   useEffect(() => {
-      fetchMatchesForLeagues(selectedLeagues);
-  }, [selectedLeagues, fetchMatchesForLeagues]);
+      // Only fetch if there's no active search
+      if (!isSearching) {
+        fetchMatchesForLeagues(selectedLeagues);
+      }
+  }, [selectedLeagues, isSearching, fetchMatchesForLeagues]);
   
   // --- MEMOIZED FILTERS ---
 
@@ -163,10 +174,12 @@ export default function DashboardPage() {
         {/* --- Sidebar --- */}
         <aside className="hidden lg:block">
            {loadingFilters ? (
-            <div className="space-y-4">
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-64 w-full" />
-            </div>
+            <Card>
+              <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
+              <CardContent className="space-y-4">
+                 {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+              </CardContent>
+            </Card>
            ) : (
             <CountryLeagueFilter 
               data={countryLeagueData}
@@ -194,7 +207,7 @@ export default function DashboardPage() {
                 <div className="relative md:col-span-2">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
-                        placeholder="Search teams via API..."
+                        placeholder="Search teams..."
                         className="pl-10"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -224,7 +237,7 @@ export default function DashboardPage() {
             {/* --- Mobile Filter --- */}
             <div className="lg:hidden">
               {loadingFilters ? (
-                 <Skeleton className="h-48 w-full" />
+                 <Skeleton className="h-12 w-full" />
               ) : (
                 <CountryLeagueFilter 
                   data={countryLeagueData}
@@ -236,9 +249,9 @@ export default function DashboardPage() {
 
             {/* --- Match Tabs & Grid --- */}
             <Tabs defaultValue="upcoming" className="w-full">
-              <TabsList>
-                <TabsTrigger value="upcoming">Upcoming ({upcomingMatches.length})</TabsTrigger>
-                <TabsTrigger value="finished">Finished ({finishedMatches.length})</TabsTrigger>
+              <TabsList className="w-full grid grid-cols-2">
+                <TabsTrigger value="upcoming">Upcoming ({loadingMatches ? '...' : upcomingMatches.length})</TabsTrigger>
+                <TabsTrigger value="finished">Finished ({loadingMatches ? '...' : finishedMatches.length})</TabsTrigger>
               </TabsList>
               <TabsContent value="upcoming">
                 {loadingMatches ? (
