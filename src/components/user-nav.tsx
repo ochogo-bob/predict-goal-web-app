@@ -14,9 +14,11 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { AppUser } from '@/lib/types';
 import { LogOut, User as UserIcon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export function UserNav({ user }: { user: AppUser }) {
   const { logOut } = useAuth();
+  const router = useRouter();
 
   const getInitials = (email: string | null) => {
     if (!email) return 'U';
@@ -46,13 +48,13 @@ export function UserNav({ user }: { user: AppUser }) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem>
+          <DropdownMenuItem onClick={() => router.push('/profile')} className="cursor-pointer">
             <UserIcon className="mr-2 h-4 w-4" />
             <span>Profile</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={logOut}>
+        <DropdownMenuItem onClick={logOut} className="cursor-pointer">
           <LogOut className="mr-2 h-4 w-4" />
           <span>Log out</span>
         </DropdownMenuItem>
