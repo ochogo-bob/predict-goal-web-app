@@ -82,14 +82,12 @@ export default function DashboardPage() {
     async function fetchMatchesForSelection() {
       if (selectedLeagues.length === 0) {
         setAllFetchedMatches([]);
-        setDisplayedMatches([]);
         return;
       }
       setLoadingMatches(true);
       try {
         const { matches: fetchedMatches, source } = await getMatches(selectedLeagues);
         setAllFetchedMatches(fetchedMatches);
-        setDisplayedMatches(fetchedMatches); // Initially display all fetched matches
         setDataSource(source);
       } catch (error) {
         console.error("Failed to fetch matches for selected leagues", error);
@@ -99,7 +97,6 @@ export default function DashboardPage() {
             description: "Could not load matches for the selected leagues.",
         });
         setAllFetchedMatches([]);
-        setDisplayedMatches([]);
       } finally {
         setLoadingMatches(false);
       }
@@ -113,46 +110,59 @@ export default function DashboardPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLeagues]);
 
-  // Effect for handling search queries (API only)
+  // Effect for handling search queries (API only) or local filtering
   useEffect(() => {
     const handler = setTimeout(async () => {
-      const trimmedSearch = searchTerm.trim();
+      const trimmedSearch = searchTerm.trim().toLowerCase();
       setIsSearching(!!trimmedSearch);
 
       if (!trimmedSearch) {
-        // If search is cleared, restore displayed matches by re-running the league selection effect
-        setDisplayedMatches(allFetchedMatches); // optimistically show old matches
-        setSelectedLeagues(prev => [...prev]); // trigger league fetch effect
+        // If search is cleared, restore displayed matches from the main fetched list
+        setDisplayedMatches(allFetchedMatches);
         return;
       }
       
-      setLoadingMatches(true);
-      try {
-        const { matches: foundMatches, source } = await searchFixturesByTeamName(trimmedSearch);
-        // We set both allFetchedMatches and displayedMatches here to unify the state
-        setAllFetchedMatches(foundMatches);
-        setDisplayedMatches(foundMatches);
-        setDataSource(source);
-        if (foundMatches.length === 0) {
-          toast({
-              title: "No Results",
-              description: `No matches found for "${trimmedSearch}".`,
-          });
-        }
-      } catch (error) {
-        console.error("Failed to search matches:", error);
-        toast({ variant: "destructive", title: "Search Error", description: "Could not perform search." });
-        setAllFetchedMatches([]);
-        setDisplayedMatches([]);
-      } finally {
-        setLoadingMatches(false);
-      }
+      // First, try to filter locally
+      const localSearchResults = allFetchedMatches.filter(match => 
+          match.homeTeam.name.toLowerCase().includes(trimmedSearch) ||
+          match.awayTeam.name.toLowerCase().includes(trimmedSearch)
+      );
 
-    }, 500); // 500ms debounce
+      if (localSearchResults.length > 0) {
+          setDisplayedMatches(localSearchResults);
+      } else {
+          // If no local results, then hit the API
+          setLoadingMatches(true);
+          try {
+              const { matches: foundMatches, source } = await searchFixturesByTeamName(trimmedSearch);
+              setDisplayedMatches(foundMatches);
+              setDataSource(source);
+              if (foundMatches.length === 0) {
+                  toast({
+                      title: "No Results",
+                      description: `No matches found for "${searchTerm.trim()}".`,
+                  });
+              }
+          } catch (error) {
+              console.error("Failed to search matches:", error);
+              toast({ variant: "destructive", title: "Search Error", description: "Could not perform search." });
+              setDisplayedMatches([]);
+          } finally {
+              setLoadingMatches(false);
+          }
+      }
+    }, 300); // 300ms debounce
 
     return () => clearTimeout(handler);
-  }, [searchTerm, toast]);
+  }, [searchTerm, allFetchedMatches, toast]);
 
+
+  // When not searching, displayed matches are all fetched matches
+  useEffect(() => {
+    if (!isSearching) {
+      setDisplayedMatches(allFetchedMatches);
+    }
+  }, [allFetchedMatches, isSearching]);
 
   const upcomingMatches = useMemo(() => {
     const now = new Date();
@@ -215,7 +225,7 @@ export default function DashboardPage() {
                 <div className="relative md:col-span-2">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input 
-                        placeholder="Search teams (triggers API search)..."
+                        placeholder="Search teams (local first, then API)..."
                         className="pl-10"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}

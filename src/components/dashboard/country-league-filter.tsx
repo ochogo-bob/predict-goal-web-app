@@ -70,7 +70,7 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
                 )}
             </div>
             <ScrollArea className="h-[calc(100vh-18rem)] pr-4">
-                <Accordion type="multiple" className="w-full">
+                <Accordion type="multiple" className="w-full" defaultValue={['England', 'Spain', 'Italy', 'Germany', 'France']}>
                     {sortedData.map((country) => (
                         <AccordionItem value={country.name} key={country.name}>
                             <AccordionTrigger className="text-base hover:no-underline">
@@ -102,7 +102,7 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
                                                 onCheckedChange={(checked) => handleLeagueChange(league.id, !!checked)}
                                             />
                                             <label htmlFor={league.id} className="flex-1 text-sm text-muted-foreground cursor-pointer flex items-center gap-2">
-                                                 <Image src={league.logo} alt={league.name} width={16} height={16} className="bg-white rounded-full"/>
+                                                 <Image src={league.logo} alt={league.name} width={16} height={16} className="bg-white rounded-full object-contain"/>
                                                 <span className="truncate">{league.name}</span>
                                             </label>
                                             <Badge variant="outline" className="text-xs">{league.type}</Badge>

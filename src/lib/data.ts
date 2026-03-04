@@ -10,6 +10,10 @@ const API_KEY_AF = process.env.NEXT_PUBLIC_FOOTBALL_API_KEY;
 const API_URL_FD = 'https://api.football-data.org/v4';
 const API_KEY_FD = process.env.NEXT_PUBLIC_FOOTBALL_DATA_KEY;
 
+if (API_KEY_AF) console.log("✅ API-Football key loaded successfully.");
+if (API_KEY_FD) console.log("✅ Football-Data.org key loaded successfully.");
+
+
 // Mapping from API-Football League IDs to football-data.org Competition Codes
 const API_FOOTBALL_TO_FD_CODE: Record<string, string> = {
     '39': 'PL',   // Premier League
@@ -223,7 +227,7 @@ export const getLeaguesGroupedByCountry = async (): Promise<CountryLeagueData[]>
                     name: countryName,
                     flag: item.country.flag,
                     leagues: [],
-                    matchCount: 0 // This will be implicitly counted by leagues.length
+                    matchCount: 0 
                 });
             }
             
