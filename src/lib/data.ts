@@ -308,10 +308,11 @@ export const searchFixturesByTeamName = async (teamName: string): Promise<{ matc
     if (!API_KEY_AF) {
         console.warn("API-Football key not available for team search, falling back to mock data.");
         const lowerCaseSearch = teamName.toLowerCase();
-        const filtered = mockMatches.filter(m => 
-            m.homeTeam.name.toLowerCase().includes(lowerCaseSearch) ||
-            m.awayTeam.name.toLowerCase().includes(lowerCaseSearch)
-        );
+        const searchWords = lowerCaseSearch.split(' ').filter(Boolean);
+        const filtered = mockMatches.filter(m => {
+            const matchText = `${m.homeTeam.name} ${m.awayTeam.name}`.toLowerCase();
+            return searchWords.every(word => matchText.includes(word));
+        });
         return { matches: filtered.map(m => ({ ...m, source: 'Mock Data' })), source: 'Mock Search' };
     }
 
@@ -345,17 +346,27 @@ export const searchFixturesByTeamName = async (teamName: string): Promise<{ matc
         if (!fixturesResponse.ok) throw new Error(`API-Football fixtures fetch failed with status ${fixturesResponse.status}`);
         const fixturesData = await fixturesResponse.json();
 
-        const matches = transformApiFootballMatches(fixturesData.response);
-        console.log(`✅ Success fetching fixtures for team via search.`);
+        let matches = transformApiFootballMatches(fixturesData.response);
+        
+        const searchWords = teamName.toLowerCase().split(' ').filter(Boolean);
+        if (searchWords.length > 1) {
+            matches = matches.filter(match => {
+                const matchText = `${match.homeTeam.name} ${match.awayTeam.name}`.toLowerCase();
+                return searchWords.every(word => matchText.includes(word));
+            });
+        }
+
+        console.log(`✅ Success fetching fixtures for team via search. Found ${matches.length} matches after secondary filter.`);
         return { matches, source: 'API-Football' };
 
     } catch (error) {
         console.warn('⚠️ API-Football search failed:', (error as Error).message);
         const lowerCaseSearch = teamName.toLowerCase();
-        const filtered = mockMatches.filter(m => 
-            m.homeTeam.name.toLowerCase().includes(lowerCaseSearch) ||
-            m.awayTeam.name.toLowerCase().includes(lowerCaseSearch)
-        );
+        const searchWords = lowerCaseSearch.split(' ').filter(Boolean);
+        const filtered = mockMatches.filter(m => {
+            const matchText = `${m.homeTeam.name} ${m.awayTeam.name}`.toLowerCase();
+            return searchWords.every(word => matchText.includes(word));
+        });
         return { matches: filtered.map(m => ({ ...m, source: 'Mock Data' })), source: 'Mock Search Fallback' };
     }
 }
