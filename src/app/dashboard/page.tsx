@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 
 export default function Dashboard() {
   const [matches, setMatches] = useState<Match[]>([]);
