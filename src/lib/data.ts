@@ -58,13 +58,13 @@ const transformApiFootballMatches = (fixtures: any[]): Match[] => {
     if (!fixtures) return [];
 
     const validFixtures = fixtures.filter(fixture => {
-        const validatable = {
-            homeTeam: { name: fixture.teams.home.name },
-            awayTeam: { name: fixture.teams.away.name },
-            date: fixture.fixture.date,
-        };
-        return validateFixture(validatable);
+        const homeTeam = fixture.teams?.home?.name || '';
+        const awayTeam = fixture.teams?.away?.name || '';
+        const dateStr = fixture.fixture?.date || '';
+        return validateFixture(homeTeam, awayTeam, dateStr);
     });
+
+    console.log(`✅ After validation: ${validFixtures.length} of ${fixtures.length} fixtures remain`);
 
     return validFixtures.map((fixture: any) => ({
         id: String(fixture.fixture.id),

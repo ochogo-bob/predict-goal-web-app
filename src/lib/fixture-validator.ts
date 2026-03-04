@@ -1,43 +1,66 @@
 // src/lib/fixture-validator.ts
 
-// Simplified Match type for validation purposes
-interface ValidatableFixture {
-    homeTeam: { name: string };
-    awayTeam: { name: string };
-    date: string; // ISO String
-}
-
-// Known incorrect fixtures reported by the API.
-// This list can be updated as more data quality issues are found.
-const KNOWN_INCORRECT_FIXTURES = [
-  { 
-    homeTeamName: 'Manchester United', 
-    awayTeamName: 'Manchester City',
-    // The API sometimes incorrectly reports a derby on March 6th, 2026.
-    // This is a known data quality issue from the source.
-    dateSubstring: '2026-03-06',
-    reason: 'Incorrect date for Manchester Derby. The official fixture was on a different date.'
-  }
+// Known incorrect fixtures from API providers
+// Format: [homeTeam, awayTeam, dateString]
+export const KNOWN_INCORRECT_FIXTURES: Array<[string, string, string]> = [
+  // Manchester Derby - doesn't exist in March 2026 (actual derby was Jan 17)
+  ['Manchester United', 'Manchester City', '2026-03-06'],
+  ['Manchester Utd', 'Manchester City', '2026-03-06'],
+  ['Man United', 'Man City', '2026-03-06'],
+  ['Man Utd', 'Man City', '2026-03-06'],
+  ['Manchester United', 'Manchester City', 'Fri, Mar 6'],
+  // Add more known incorrect fixtures here as discovered
 ];
 
 /**
- * Validates a fixture against a list of known incorrect data from the API.
- * This acts as a manual override layer to ensure data quality.
- * @param fixture The fixture object from the API.
- * @returns `false` if the fixture is a known incorrect one, `true` otherwise.
+ * Validates if a fixture is real based on known data sources
+ * @param homeTeam - Home team name
+ * @param awayTeam - Away team name  
+ * @param dateStr - Date string (can be in various formats)
+ * @returns boolean - true if fixture appears to be real, false if known incorrect
  */
-export function validateFixture(fixture: ValidatableFixture): boolean {
-  for (const incorrect of KNOWN_INCORRECT_FIXTURES) {
-    const isIncorrect = 
-      fixture.homeTeam.name === incorrect.homeTeamName &&
-      fixture.awayTeam.name === incorrect.awayTeamName &&
-      fixture.date.startsWith(incorrect.dateSubstring);
-
-    if (isIncorrect) {
-      console.warn(`[Fixture Validator] Filtering out known incorrect fixture: ${fixture.homeTeam.name} vs ${fixture.awayTeam.name} on ${fixture.date}. Reason: ${incorrect.reason}`);
-      return false; // This is a known incorrect fixture, filter it out.
+export function validateFixture(homeTeam: string, awayTeam: string, dateStr: string): boolean {
+  // Normalize team names for comparison
+  const normalizeTeam = (name: string): string => {
+    return name
+      .toLowerCase()
+      .replace('manchester united', 'man utd')
+      .replace('manchester city', 'man city')
+      .replace('man united', 'man utd')
+      .replace('manchester', 'man')
+      .replace('utd', 'united')
+      .trim();
+  };
+  
+  const normalizedHome = normalizeTeam(homeTeam);
+  const normalizedAway = normalizeTeam(awayTeam);
+  
+  // Extract date in YYYY-MM-DD format if possible
+  let normalizedDate = dateStr;
+  if (dateStr.includes('Mar')) {
+    // Handle "Fri, Mar 6" format
+    const match = dateStr.match(/Mar (\d+)/);
+    if (match) {
+      const day = match[1].padStart(2, '0');
+      normalizedDate = `2026-03-${day}`;
     }
   }
   
-  return true; // The fixture is not in the known incorrect list.
+  // Check against known incorrect fixtures
+  for (const [badHome, badAway, badDate] of KNOWN_INCORRECT_FIXTURES) {
+    const normalizedBadHome = normalizeTeam(badHome);
+    const normalizedBadAway = normalizeTeam(badAway);
+    
+    // Check if this match is on our blocklist
+    const homeMatches = normalizedHome.includes(normalizedBadHome) || normalizedBadHome.includes(normalizedHome);
+    const awayMatches = normalizedAway.includes(normalizedBadAway) || normalizedBadAway.includes(normalizedAway);
+    const dateMatches = normalizedDate.includes(badDate) || badDate.includes(normalizedDate);
+    
+    if (homeMatches && awayMatches && dateMatches) {
+      console.warn(`⚠️ Filtered out known incorrect fixture: ${homeTeam} vs ${awayTeam} on ${dateStr}`);
+      return false; // This is a known incorrect fixture
+    }
+  }
+  
+  return true; // Fixture passed validation
 }
