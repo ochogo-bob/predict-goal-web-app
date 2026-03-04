@@ -56,7 +56,7 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
         }
     }
     
-    const sortedData = [...data].sort((a,b) => a.name.localeCompare(b.name));
+    const sortedData = data;
 
     return (
         <div>
@@ -78,7 +78,7 @@ function FilterContent({ data, selectedLeagues, onSelectedLeaguesChange }: Filte
                                         {country.flag && <Image src={country.flag} alt={country.name} width={20} height={15} />}
                                         <span>{country.name}</span>
                                     </div>
-                                    <Badge variant="secondary" className="mr-2">{country.leagues.length}</Badge>
+                                    <Badge variant="secondary" className="mr-2">{country.matchCount}</Badge>
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent>
