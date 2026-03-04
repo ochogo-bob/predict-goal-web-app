@@ -136,17 +136,69 @@ class FootballService {
     return [];
   }
 
+  public async getMatchById(matchId: string): Promise<Match | null> {
+    // Try football-data.org first
+    try {
+      const data = await this.fetchFromAPI(`matches/${matchId}`, 'football-data');
+      if (data && !data.error) {
+        const m = data;
+        return {
+          id: m.id.toString(),
+          homeTeam: m.homeTeam.name,
+          awayTeam: m.awayTeam.name,
+          homeScore: m.score?.fullTime?.home,
+          awayScore: m.score?.fullTime?.away,
+          date: m.utcDate,
+          time: new Date(m.utcDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          status: m.status,
+          league: m.competition.name,
+          competition: m.competition.code,
+          leagueId: m.competition.code,
+          source: 'football-data'
+        };
+      }
+    } catch (e) {
+      console.log(`football-data.org failed to get match by ID ${matchId}`, e);
+    }
+    
+    // Fallback to API-Football
+    try {
+      const data = await this.fetchFromAPI(`fixtures?id=${matchId}`, 'api-football');
+      if (data && data.results > 0) {
+        const f = data.response[0];
+        return {
+          id: f.fixture.id.toString(),
+          homeTeam: f.teams.home.name,
+          awayTeam: f.teams.away.name,
+          homeScore: f.goals.home,
+          awayScore: f.goals.away,
+          date: f.fixture.date,
+          time: new Date(f.fixture.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          status: f.fixture.status.long,
+          league: f.league.name,
+          leagueId: f.league.id.toString(),
+          source: 'api-football'
+        };
+      }
+    } catch (e) {
+      console.log(`API-Football failed to get match by ID ${matchId}`, e);
+    }
+
+    console.error(`Could not find match with ID ${matchId} from any source.`);
+    return null;
+  }
+
   public async getESPNMatches(from: string, to: string): Promise<Match[]> {
     const leagues = ['eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1'];
     const allMatches: Match[] = [];
     
     for (const league of leagues) {
         try {
-            const data = await this.fetchFromAPI(`${league}/events`, 'espn');
+            const data = await this.fetchFromAPI(`sports/football/${league}/events`, 'espn');
             if (data?.items) {
                 for (const eventRef of data.items) {
                     const url = new URL(eventRef.$ref);
-                    const eventPath = url.pathname.replace('/v3/sports/football/', '');
+                    const eventPath = url.pathname.replace('/v3/', '');
                     
                     const eventData = await this.fetchFromAPI(eventPath, 'espn');
                     if (!eventData || !eventData.competitions) continue;
