@@ -29,13 +29,18 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
         const lowerCaseStatus = rawStatus.toLowerCase().trim().replace(/_/g, ' ');
         const elapsedString = String(m.elapsed || '').toLowerCase().trim();
         
-        const finishedKeywords = ['match finished', 'ft', 'full time', 'finished', 'match completed', 'terminé', 'finalizado', 'aet', 'match ended', 'ft-et', 'aet-ft', 'final'];
-        const liveKeywords = ['live', 'in play', '1h', '2h', 'ht', 'et', 'bt', 'p', 'susp', 'int', '1st half', '2nd half', 'first half', 'second half', 'in progress', 'playing', 'half time'];
-
-        if (finishedKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || elapsedString === 'ft' || elapsedString === 'full time') {
+        // Specific rule for football-data.org: if score exists, it's finished.
+        if (m.source === 'football-data' && m.homeScore !== undefined && m.awayScore !== undefined) {
             status = 'finished';
-        } else if (liveKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || (m.elapsed && !isNaN(Number(m.elapsed)) && Number(m.elapsed) > 0)) {
-            status = 'live';
+        } else {
+            const finishedKeywords = ['match finished', 'ft', 'full time', 'finished', 'match completed', 'terminé', 'finalizado', 'aet', 'match ended', 'ft-et', 'aet-ft', 'final'];
+            const liveKeywords = ['live', 'in play', '1h', '2h', 'ht', 'et', 'bt', 'p', 'susp', 'int', '1st half', '2nd half', 'first half', 'second half', 'in progress', 'playing', 'half time'];
+
+            if (finishedKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || elapsedString === 'ft' || elapsedString === 'full time') {
+                status = 'finished';
+            } else if (liveKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || (m.elapsed && !isNaN(Number(m.elapsed)) && Number(m.elapsed) > 0)) {
+                status = 'live';
+            }
         }
         
         const displayElapsed = !isNaN(Number(m.elapsed)) ? Number(m.elapsed) : undefined;
