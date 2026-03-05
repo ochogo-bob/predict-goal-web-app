@@ -1,11 +1,13 @@
+
 "use client";
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { footballService } from '@/lib/football-service';
-import type { Match as ServiceMatch, League as ServiceLeague } from '@/lib/football-service';
+import type { Match as ServiceMatch } from '@/lib/football-service';
 import type { Match as UIMatch, Team } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { isToday, isTomorrow, parseISO } from 'date-fns';
 
 import MatchCard from '@/components/dashboard/match-card';
 import MatchCardSkeleton from '@/components/dashboard/match-card-skeleton';
@@ -18,6 +20,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, X } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 
 // Transformation function to bridge the data gap between the service and UI components
 const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
@@ -39,7 +43,7 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
 
         let status: 'upcoming' | 'finished' | 'live' = 'upcoming';
         const lowerCaseStatus = m.status?.toLowerCase();
-        if (lowerCaseStatus === 'finished' || lowerCaseStatus === 'match finished') {
+        if (lowerCaseStatus === 'finished' || lowerCaseStatus === 'match finished' || lowerCaseStatus === 'ft') {
             status = 'finished';
         } else if (lowerCaseStatus?.includes('live') || lowerCaseStatus === 'in play') {
             status = 'live';
@@ -59,6 +63,26 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
   });
 };
 
+const groupMatchesByDate = (matches: UIMatch[]) => {
+  const groups: { [key: string]: UIMatch[] } = {
+    Today: [],
+    Tomorrow: [],
+    Later: [],
+  };
+
+  matches.forEach(match => {
+    const matchDate = parseISO(match.date);
+    if (isToday(matchDate)) {
+      groups.Today.push(match);
+    } else if (isTomorrow(matchDate)) {
+      groups.Tomorrow.push(match);
+    } else {
+      groups.Later.push(match);
+    }
+  });
+
+  return groups;
+}
 
 export default function Dashboard() {
   const [matches, setMatches] = useState<UIMatch[]>([]);
@@ -132,6 +156,11 @@ export default function Dashboard() {
       return searchFilter && leagueFilter;
     });
   }, [matches, debouncedSearchQuery, selectedLeagues]);
+
+  const upcomingMatches = useMemo(() => displayedMatches.filter(m => m.status === 'upcoming' || m.status === 'live'), [displayedMatches]);
+  const finishedMatches = useMemo(() => displayedMatches.filter(m => m.status === 'finished'), [displayedMatches]);
+  const groupedUpcomingMatches = useMemo(() => groupMatchesByDate(upcomingMatches), [upcomingMatches]);
+
 
   const activeLeagueFilters = useMemo(() => {
     if (selectedLeagues.length === 0) return [];
@@ -208,41 +237,62 @@ export default function Dashboard() {
             </div>
           )}
 
-
-          {loading ? (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <Tabs defaultValue="upcoming">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="upcoming">
+                Upcoming <Badge variant="secondary" className="ml-2">{upcomingMatches.length}</Badge>
+              </TabsTrigger>
+              <TabsTrigger value="finished">
+                Finished <Badge variant="secondary" className="ml-2">{finishedMatches.length}</Badge>
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="upcoming">
+              {loading ? (
+                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 mt-4">
                   {[...Array(6)].map((_, i) => <MatchCardSkeleton key={i} />)}
-              </div>
-          ) : (
-            <>
-              {displayedMatches.length > 0 ? (
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                      {displayedMatches.map(match => (
-                          <MatchCard key={match.id} match={match} />
-                      ))}
-                  </div>
+                </div>
               ) : (
-                  <div className="col-span-full text-center text-muted-foreground py-16">
-                    <p>No matches found for the selected criteria.</p>
-                    {matches.length > 0 && (
-                       <Button variant="link" onClick={() => {
-                         setSelectedLeagues([]);
-                         setSearchQuery('');
-                       }}>
-                         Clear all filters
-                       </Button>
-                    )}
-                  </div>
+                <div className="space-y-6 mt-4">
+                  {Object.entries(groupedUpcomingMatches).map(([groupTitle, groupMatches]) => (
+                    groupMatches.length > 0 && (
+                      <div key={groupTitle}>
+                        <h2 className="text-xl font-headline font-semibold mb-4">{groupTitle}</h2>
+                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                          {groupMatches.map(match => <MatchCard key={match.id} match={match} />)}
+                        </div>
+                      </div>
+                    )
+                  ))}
+                  {!loading && upcomingMatches.length === 0 && (
+                     <div className="text-center text-muted-foreground py-16">
+                      <p>No upcoming matches found for the selected criteria.</p>
+                     </div>
+                  )}
+                </div>
               )}
-            </>
-          )}
+            </TabsContent>
+            <TabsContent value="finished">
+                {loading ? (
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 mt-4">
+                      {[...Array(3)].map((_, i) => <MatchCardSkeleton key={i} />)}
+                    </div>
+                ) : (
+                  finishedMatches.length > 0 ? (
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 mt-4">
+                      {finishedMatches.map(match => <MatchCard key={match.id} match={match} />)}
+                    </div>
+                  ) : (
+                    <div className="text-center text-muted-foreground py-16">
+                      <p>No finished matches found for the selected criteria.</p>
+                    </div>
+                  )
+                )}
+            </TabsContent>
+          </Tabs>
         </main>
-      </div>
-       <div className="fixed bottom-4 right-4">
-        <Button asChild>
-            <Link href="/debug/api-compare">API Compare Tool</Link>
-        </Button>
       </div>
     </div>
   );
 }
+
+    
