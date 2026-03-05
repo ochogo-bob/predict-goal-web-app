@@ -31,11 +31,11 @@ export interface PerformanceStats {
 }
 
 
-const transformServiceMatchToUIMatch = (serviceMatch: ServiceMatch): UIMatch => {
+const transformServiceMatchToUIMatch = (serviceMatch: ServiceMatch, index: number = 0): UIMatch => {
   const fallbackLogo = { id: 'placeholder', imageUrl: 'https://placehold.co/40x40', imageHint: 'logo' };
 
-  const homeLogoData = PlaceHolderImages.find(p => serviceMatch.homeTeam.includes(p.description)) || PlaceHolderImages[0] || fallbackLogo;
-  const awayLogoData = PlaceHolderImages.find(p => serviceMatch.awayTeam.includes(p.description)) || PlaceHolderImages[1] || fallbackLogo;
+  const homeLogoData = PlaceHolderImages.find(p => serviceMatch.homeTeam.includes(p.description)) || PlaceHolderImages[index % PlaceHolderImages.length] || fallbackLogo;
+  const awayLogoData = PlaceHolderImages.find(p => serviceMatch.awayTeam.includes(p.description)) || PlaceHolderImages[(index + 1) % PlaceHolderImages.length] || fallbackLogo;
 
   const homeTeam: Team = {
     name: serviceMatch.homeTeam,
@@ -48,12 +48,34 @@ const transformServiceMatchToUIMatch = (serviceMatch: ServiceMatch): UIMatch => 
   };
 
   let status: 'upcoming' | 'finished' | 'live' = 'upcoming';
-  if (serviceMatch.status?.toLowerCase().includes('finished')) {
-      status = 'finished';
-  } else if (serviceMatch.status?.toLowerCase().includes('live')) {
-      status = 'live';
+  const rawStatus = serviceMatch.status || '';
+  const lowerCaseStatus = rawStatus.toLowerCase().trim().replace(/_/g, ' ');
+  const elapsedString = String(serviceMatch.elapsed || '').toLowerCase().trim();
+
+  if (serviceMatch.source === 'football-data') {
+      const fdStatus = (rawStatus || '').toUpperCase();
+      const hasFullTimeScore = serviceMatch.homeScore !== undefined && serviceMatch.homeScore !== null;
+
+      if (fdStatus === 'FINISHED' || hasFullTimeScore) {
+          status = 'finished';
+      } else if (['IN_PLAY', 'LIVE', 'PAUSED'].includes(fdStatus)) {
+          status = 'live';
+      } else { // TIMED, SCHEDULED, POSTPONED etc.
+          status = 'upcoming';
+      }
+  } else { // Logic for other APIs like TheSportsDB, ESPN
+      const finishedKeywords = ['match finished', 'ft', 'full time', 'finished', 'match completed', 'terminé', 'finalizado', 'aet', 'match ended', 'ft-et', 'aet-ft', 'final'];
+      const liveKeywords = ['live', 'in play', '1h', '2h', 'ht', 'et', 'bt', 'p', 'susp', 'int', '1st half', '2nd half', 'first half', 'second half', 'in progress', 'playing', 'half time'];
+
+      if (finishedKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || elapsedString === 'ft' || elapsedString === 'full time') {
+          status = 'finished';
+      } else if (liveKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || (serviceMatch.elapsed && !isNaN(Number(serviceMatch.elapsed)) && Number(serviceMatch.elapsed) > 0)) {
+          status = 'live';
+      }
   }
 
+  const displayElapsed = !isNaN(Number(serviceMatch.elapsed)) ? Number(serviceMatch.elapsed) : undefined;
+  
   return {
     id: serviceMatch.id,
     source: serviceMatch.source,
@@ -61,6 +83,8 @@ const transformServiceMatchToUIMatch = (serviceMatch: ServiceMatch): UIMatch => 
     awayTeam,
     date: serviceMatch.date,
     status,
+    rawStatus,
+    elapsed: displayElapsed,
     result: (serviceMatch.homeScore !== undefined && serviceMatch.awayScore !== undefined) ? { homeScore: serviceMatch.homeScore, awayScore: serviceMatch.awayScore } : undefined,
     league: serviceMatch.league,
     leagueId: serviceMatch.leagueId,
@@ -100,7 +124,7 @@ export function useAiPerformanceStats(db: Firestore | null) {
                 // 2. Fetch all corresponding matches
                 const matchPromises = allInsights.map(i => footballService.getMatchById(i.matchId));
                 const serviceMatches = (await Promise.all(matchPromises)).filter((m): m is ServiceMatch => m !== null);
-                const matchesMap = new Map<string, UIMatch>(serviceMatches.map(m => [m.id, transformServiceMatchToUIMatch(m)]));
+                const matchesMap = new Map<string, UIMatch>(serviceMatches.map((m, i) => [m.id, transformServiceMatchToUIMatch(m, i)]));
 
                 // 3. Validate and combine data
                 const validated: ValidatedInsight[] = [];
