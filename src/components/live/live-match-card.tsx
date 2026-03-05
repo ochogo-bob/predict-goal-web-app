@@ -6,6 +6,8 @@ import Image from 'next/image';
 import { Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTeamLogo } from '@/components/dashboard/match-card';
+import MatchTimelineDialog from './match-timeline-dialog';
+import { useState } from 'react';
 
 type LiveMatchCardProps = {
   match: Match;
@@ -15,11 +17,16 @@ type LiveMatchCardProps = {
 export default function LiveMatchCard({ match, isRecentUpdate }: LiveMatchCardProps) {
   const homeLogo = useTeamLogo(match.homeTeam);
   const awayLogo = useTeamLogo(match.awayTeam);
+  const [isTimelineOpen, setTimelineOpen] = useState(false);
 
   const scoreAnimation = isRecentUpdate ? 'animate-flash' : '';
 
   return (
-    <Card className="border-l-4 border-red-500 relative overflow-hidden">
+    <>
+      <Card
+        className="border-l-4 border-red-500 relative overflow-hidden cursor-pointer transition-all hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1"
+        onClick={() => setTimelineOpen(true)}
+      >
         <style jsx>{`
             @keyframes flash-score {
                 0%, 100% { 
@@ -65,6 +72,12 @@ export default function LiveMatchCard({ match, isRecentUpdate }: LiveMatchCardPr
                 </div>
             </div>
         </CardContent>
-    </Card>
+      </Card>
+      <MatchTimelineDialog
+        match={match}
+        isOpen={isTimelineOpen}
+        onOpenChange={setTimelineOpen}
+      />
+    </>
   );
 }
