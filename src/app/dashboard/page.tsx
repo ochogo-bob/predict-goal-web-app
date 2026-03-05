@@ -45,12 +45,16 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
         };
 
         let status: 'upcoming' | 'finished' | 'live' = 'upcoming';
-        const lowerCaseStatus = m.status?.toLowerCase();
-        // More robust live status checking
-        const liveKeywords = ['live', 'in play', '1h', '2h', 'ht', 'et', 'bt', 'p', 'susp', 'int'];
-        if (lowerCaseStatus === 'finished' || lowerCaseStatus === 'match finished' || lowerCaseStatus === 'ft') {
+        const lowerCaseStatus = (m.status || '').toLowerCase().trim();
+        const elapsed = String(m.elapsed || '').toLowerCase().trim();
+        
+        // More robust status detection
+        const finishedKeywords = ['match finished', 'ft', 'full time', 'finished', 'match completed', 'terminé', 'finalizado', 'aet', 'match ended', 'ft-et', 'aet-ft'];
+        const liveKeywords = ['live', 'in play', '1h', '2h', 'ht', 'et', 'bt', 'p', 'susp', 'int', '1st half', '2nd half', 'first half', 'second half', 'in progress', 'playing', 'half time'];
+
+        if (finishedKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || elapsed === 'ft' || elapsed === 'full time') {
             status = 'finished';
-        } else if (liveKeywords.some(keyword => lowerCaseStatus?.includes(keyword))) {
+        } else if (liveKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || (m.elapsed && !isNaN(Number(m.elapsed)) && Number(m.elapsed) > 0)) {
             status = 'live';
         }
         

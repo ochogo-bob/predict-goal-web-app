@@ -24,11 +24,16 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
         const awayTeam: Team = { name: m.awayTeam, logo: { id: awayLogoData.id, url: awayLogoData.imageUrl, hint: awayLogoData.imageHint } };
 
         let status: 'upcoming' | 'finished' | 'live' = 'upcoming';
-        const lowerCaseStatus = m.status?.toLowerCase();
-        const liveKeywords = ['live', 'in play', '1h', '2h', 'ht', 'et', 'bt', 'p', 'susp', 'int'];
-        if (lowerCaseStatus === 'finished' || lowerCaseStatus === 'match finished' || lowerCaseStatus === 'ft') {
+        const lowerCaseStatus = (m.status || '').toLowerCase().trim();
+        const elapsed = String(m.elapsed || '').toLowerCase().trim();
+        
+        // More robust status detection
+        const finishedKeywords = ['match finished', 'ft', 'full time', 'finished', 'match completed', 'terminé', 'finalizado', 'aet', 'match ended', 'ft-et', 'aet-ft'];
+        const liveKeywords = ['live', 'in play', '1h', '2h', 'ht', 'et', 'bt', 'p', 'susp', 'int', '1st half', '2nd half', 'first half', 'second half', 'in progress', 'playing', 'half time'];
+
+        if (finishedKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || elapsed === 'ft' || elapsed === 'full time') {
             status = 'finished';
-        } else if (liveKeywords.some(keyword => lowerCaseStatus?.includes(keyword))) {
+        } else if (liveKeywords.some(keyword => lowerCaseStatus.includes(keyword)) || (m.elapsed && !isNaN(Number(m.elapsed)) && Number(m.elapsed) > 0)) {
             status = 'live';
         }
         
@@ -62,10 +67,13 @@ export default function LiveScoresPage() {
 
         try {
             const liveMatchesData = await footballService.getLiveMatches();
-            const transformedMatches = transformMatchData(liveMatchesData);
+            const allFetchedMatches = transformMatchData(liveMatchesData);
+
+            // Filter for live matches immediately
+            const currentlyLiveMatches = allFetchedMatches.filter(m => m.status === 'live');
 
             const newUpdatedIds = new Set<string>();
-            const currentMatchesMap = new Map(transformedMatches.map(m => [m.id, m]));
+            const currentMatchesMap = new Map(currentlyLiveMatches.map(m => [m.id, m]));
             const previousMatchesMap = previousMatchesRef.current;
 
             if (previousMatchesMap.size > 0) {
@@ -81,7 +89,7 @@ export default function LiveScoresPage() {
                 });
             }
 
-            setMatches(transformedMatches);
+            setMatches(currentlyLiveMatches);
             setUpdatedMatchIds(newUpdatedIds);
             
             // Remove the animation class after a short delay
