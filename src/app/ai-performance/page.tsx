@@ -158,11 +158,11 @@ function PerformanceStats() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Recent Validations</CardTitle>
-                    <CardDescription>A look at the latest AI predictions vs. actual results.</CardDescription>
+                    <CardTitle>All Validated Insights</CardTitle>
+                    <CardDescription>A complete list of all AI predictions vs. actual results.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <RecentValidationsTable insights={validatedInsights.slice(0, 10)} />
+                    <RecentValidationsTable insights={validatedInsights} />
                 </CardContent>
             </Card>
 
