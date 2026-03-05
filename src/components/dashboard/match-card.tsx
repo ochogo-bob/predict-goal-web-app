@@ -107,12 +107,6 @@ const UpcomingMatchCard = ({ match }: { match: Match }) => {
                             Predict
                         </Button>
                     </div>
-                    {/* -- DEBUG BLOCK -- */}
-                    <div className="text-xs border-t pt-2 mt-2 text-muted-foreground w-full font-mono">
-                        <div><span className="font-semibold">Source:</span> {match.source || 'unknown'}</div>
-                        <div><span className="font-semibold">Raw Status:</span> {match.rawStatus || 'N/A'}</div>
-                        <div><span className="font-semibold">Mapped Status:</span> {match.status}</div>
-                    </div>
                 </CardFooter>
             </Card>
             <PredictionDialog match={match} isOpen={isPredictionDialogOpen} onOpenChange={setPredictionDialogOpen} />

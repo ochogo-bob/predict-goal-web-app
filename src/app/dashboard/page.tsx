@@ -213,31 +213,6 @@ export default function Dashboard() {
     }
   }, [autoRefresh, loadData]);
 
-  // Debugging log for Step 2
-  useEffect(() => {
-      if (matches.length > 0) {
-        console.log('🔥 ALL MATCHES RAW DATA:', matches);
-        
-        const ohigginsMatch = matches.find(m => 
-          m.homeTeam?.name?.includes('O\'Higgins') || m.awayTeam?.name?.includes('Tolima')
-        );
-        
-        if (ohigginsMatch) {
-          console.log('🔥 PROBLEM MATCH:', {
-            id: ohigginsMatch.id,
-            home: ohigginsMatch.homeTeam.name,
-            away: ohigginsMatch.awayTeam.name,
-            status: ohigginsMatch.status, // Mapped
-            rawStatus: ohigginsMatch.rawStatus, // Raw
-            source: ohigginsMatch.source,
-            fullObject: ohigginsMatch
-          });
-        } else {
-          console.log('🔥 O\'Higgins match not found in current data');
-        }
-      }
-  }, [matches]);
-
 
   const handleAutoRefreshChange = (checked: boolean) => {
     setAutoRefresh(checked);
@@ -296,16 +271,6 @@ export default function Dashboard() {
                 📡 Data Source: {dataSource.toUpperCase()}
                 </Badge>
             )}
-             <Button 
-                variant="destructive"
-                size="sm"
-                onClick={() => {
-                    console.log('🔄 DEBUG: Force Refresh triggered');
-                    loadData(true);
-                }}
-                >
-                🚨 Force Refresh
-            </Button>
         </div>
       </div>
       {lastUpdated && (
