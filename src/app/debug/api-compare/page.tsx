@@ -16,12 +16,30 @@ export default function APIComparePage() {
     const from = today.toISOString().split('T')[0];
     const to = nextWeek.toISOString().split('T')[0];
 
-    const tests = {
+    const tests: Record<string, () => Promise<any>> = {
       'ESPN': () => footballService.getESPNMatches(from, to),
       'API-Football': () => footballService.getAPIFootballMatches(
         ['39', '140', '135', '78', '61'], from, to
       ),
-      'football-data.org': () => footballService.getFootballDataMatches(from, to)
+      'football-data.org': () => footballService.getFootballDataMatches(from, to),
+      'TheSportsDB': async () => {
+          const liveMatches = await footballService.getLiveMatches(); // v2 livescore
+          const todaysEvents = await footballService.fetchFromAPI(`eventsday.php?d=${from}&s=Soccer`, 'thesportsdb'); // v1 today
+          const teamSearch = await footballService.fetchFromAPI('searchteams.php?t=Arsenal', 'thesportsdb'); // v1 search
+
+          const allData = {
+              live: liveMatches || [],
+              today: todaysEvents?.events || [],
+              team: teamSearch?.teams?.[0] || {}
+          };
+          
+          return {
+              liveCount: liveMatches?.length || 0,
+              todayCount: todaysEvents?.events?.length || 0,
+              hasBadge: !!teamSearch?.teams?.[0]?.strTeamBadge,
+              data: allData
+          };
+      }
     };
     
     const resultsData: Record<string, any> = {};
@@ -30,12 +48,23 @@ export default function APIComparePage() {
       try {
         const start = Date.now();
         const data = await promiseFn();
-        resultsData[name] = {
+        
+        let result: any = {
           success: true,
-          count: data.length,
-          time: Date.now() - start,
-          sample: data.slice(0, 2)
+          time: Date.now() - start
         };
+
+        if (name === 'TheSportsDB') {
+            result.count = data.liveCount + data.todayCount;
+            result.sample = data.data;
+            result.liveCount = data.liveCount;
+            result.todayCount = data.todayCount;
+            result.hasBadge = data.hasBadge;
+        } else {
+            result.count = data.length;
+            result.sample = data.slice(0, 2);
+        }
+        resultsData[name] = result;
       } catch (error: any) {
         resultsData[name] = {
           success: false,
@@ -55,29 +84,40 @@ export default function APIComparePage() {
       <button
         onClick={testAllAPIs}
         disabled={loading}
-        className="bg-blue-600 text-white px-4 py-2 rounded mb-6"
+        className="bg-blue-600 text-white px-4 py-2 rounded mb-6 disabled:bg-blue-400"
       >
         {loading ? 'Testing...' : 'Test All APIs'}
       </button>
       
       <div className="grid gap-4">
         {Object.entries(results).map(([name, result]) => (
-          <div key={name} className="border rounded p-4">
+          <div key={name} className="border rounded p-4 bg-card">
             <h2 className="font-bold text-lg mb-2">{name}</h2>
             {result.success ? (
               <>
-                <p className="text-green-600">✅ Success</p>
-                <p>Matches found: {result.count}</p>
-                <p>Response time: {result.time}ms</p>
-                <details>
-                  <summary className="cursor-pointer text-blue-600">View sample</summary>
-                  <pre className="bg-gray-100 p-2 mt-2 rounded text-xs overflow-auto">
+                <div className="flex justify-between items-start">
+                    <div>
+                        <p className="text-green-400">✅ Success</p>
+                        <p>Matches found: {result.count}</p>
+                        <p>Response time: {result.time}ms</p>
+                    </div>
+                    {name === 'TheSportsDB' && (
+                        <div className="text-sm text-right bg-secondary p-2 rounded-md">
+                            <p>Live matches: <span className="font-bold">{result.liveCount}</span></p>
+                            <p>Today's fixtures: <span className="font-bold">{result.todayCount}</span></p>
+                            <p>Badge retrieval: {result.hasBadge ? '✅ Found' : '❌ Not Found'}</p>
+                        </div>
+                    )}
+                </div>
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-accent">View sample</summary>
+                  <pre className="bg-secondary/50 p-2 mt-2 rounded text-xs overflow-auto">
                     {JSON.stringify(result.sample, null, 2)}
                   </pre>
                 </details>
               </>
             ) : (
-              <p className="text-red-600">❌ Failed: {result.error}</p>
+              <p className="text-red-400">❌ Failed: {result.error}</p>
             )}
           </div>
         ))}

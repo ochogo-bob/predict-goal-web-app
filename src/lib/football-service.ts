@@ -27,7 +27,7 @@ export interface League {
 }
 
 class FootballService {
-  private async fetchFromAPI(endpoint: string, api: 'espn' | 'football-data' | 'api-football' | 'thesportsdb') {
+  public async fetchFromAPI(endpoint: string, api: 'espn' | 'football-data' | 'api-football' | 'thesportsdb') {
     const baseUrl = {
       'espn': '/api/espn',
       'football-data': '/api/football-data',
