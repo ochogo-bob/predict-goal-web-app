@@ -121,15 +121,37 @@ export function useAiPerformanceStats(db: Firestore | null) {
                     insight: doc.data() as GenerateMatchInsightsOutput
                 }));
 
-                // 2. Fetch all corresponding matches
+                // 2. Fetch all corresponding matches from the live API
                 const matchPromises = allInsights.map(i => footballService.getMatchById(i.matchId));
-                const serviceMatches = (await Promise.all(matchPromises)).filter((m): m is ServiceMatch => m !== null);
-                const matchesMap = new Map<string, UIMatch>(serviceMatches.map((m, i) => [m.id, transformServiceMatchToUIMatch(m, i)]));
+                const serviceMatches = await Promise.all(matchPromises);
+                const matchesMap = new Map<string, UIMatch>();
+                serviceMatches.forEach((m, i) => {
+                    if (m) {
+                        matchesMap.set(m.id, transformServiceMatchToUIMatch(m, i));
+                    }
+                });
 
-                // 3. Validate and combine data
+                // 3. Validate and combine data, with fallback for missing matches
                 const validated: ValidatedInsight[] = [];
                 for (const { matchId, insight } of allInsights) {
-                    const match = matchesMap.get(matchId);
+                    let match = matchesMap.get(matchId);
+                    
+                    // Fallback: If live API fails, construct a partial match from cached insight data
+                    if (!match && insight.homeTeamName && insight.awayTeamName && insight.matchDate) {
+                        const fallbackLogo = PlaceHolderImages[0] || { id: 'placeholder', imageUrl: 'https://placehold.co/40x40', imageHint: 'logo' };
+                        match = {
+                            id: matchId,
+                            source: 'cached-insight',
+                            homeTeam: { name: insight.homeTeamName, logo: fallbackLogo },
+                            awayTeam: { name: insight.awayTeamName, logo: fallbackLogo },
+                            date: insight.matchDate,
+                            status: 'unknown',
+                            rawStatus: 'Unknown',
+                            result: undefined,
+                            league: 'Unknown',
+                        };
+                    }
+
                     if (match) {
                         let isCorrect: boolean | null = null;
                         if (match.status === 'finished' && match.result && match.result.homeScore !== undefined && match.result.awayScore !== undefined) {

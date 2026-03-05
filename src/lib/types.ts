@@ -18,11 +18,11 @@ export interface TeamSeasonStats {
 
 export interface Match {
   id: string;
-  source: 'espn' | 'football-data' | 'api-football' | 'thesportsdb';
+  source: 'espn' | 'football-data' | 'api-football' | 'thesportsdb' | 'cached-insight' | 'unknown';
   homeTeam: Team;
   awayTeam: Team;
   date: string; // ISO 8601 format
-  status: 'upcoming' | 'finished' | 'live';
+  status: 'upcoming' | 'finished' | 'live' | 'unknown';
   rawStatus?: string;
   elapsed?: number | string;
   result?: {

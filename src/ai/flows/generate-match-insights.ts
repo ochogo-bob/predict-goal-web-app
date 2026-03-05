@@ -42,9 +42,9 @@ Based on your general knowledge and **giving significant weight to the provided 
 3.  **Predicted Outcome:** The single most likely outcome.
 4.  **Confidence Level:** Your confidence in this prediction (High, Medium, or Low).
 5.  **Prediction Difficulty:** A numerical score from 1 (very easy) to 10 (very difficult) indicating how hard the match is to predict.
-6.  **Value Bet Suggestion:** A brief "value bet" suggestion if you spot a market inefficiency (e.g., "Draw has good odds given the data"). Omit if no clear value exists.
+6.  **Value Bet Suggestion:** A brief "value bet" suggestion if you spot a market inefficiency (e.g., "Draw has good odds"). Omit if no clear value exists.
 
-Ensure your output is a JSON object strictly conforming to the GenerateMatchInsightsOutputSchema.
+Ensure your output is a JSON object strictly conforming to the GenerateMatchInsightsOutputSchema. Do not include the homeTeamName, awayTeamName, or matchDate in your generated JSON output.
 `,
 });
 
@@ -59,7 +59,13 @@ const generateMatchInsightsFlow = ai.defineFlow(
     if (!output) {
       throw new Error('Failed to generate match insights.');
     }
-    return output;
+    // Combine the LLM's analysis with the input data to form the complete output
+    return {
+      ...output,
+      homeTeamName: input.homeTeamName,
+      awayTeamName: input.awayTeamName,
+      matchDate: input.matchDate,
+    };
   }
 );
 
