@@ -45,7 +45,8 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
         };
 
         let status: 'upcoming' | 'finished' | 'live' = 'upcoming';
-        const lowerCaseStatus = (m.status || '').toLowerCase().trim().replace(/_/g, ' ');
+        const rawStatus = m.status || '';
+        const lowerCaseStatus = rawStatus.toLowerCase().trim().replace(/_/g, ' ');
         const elapsedString = String(m.elapsed || '').toLowerCase().trim();
         
         const finishedKeywords = ['match finished', 'ft', 'full time', 'finished', 'match completed', 'terminé', 'finalizado', 'aet', 'match ended', 'ft-et', 'aet-ft', 'final'];
@@ -66,6 +67,7 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
             awayTeam,
             date: m.date,
             status,
+            rawStatus,
             elapsed: displayElapsed,
             result: (m.homeScore !== undefined && m.awayScore !== undefined) ? { homeScore: m.homeScore, awayScore: m.awayScore } : undefined,
             league: m.league,
@@ -211,6 +213,32 @@ export default function Dashboard() {
     }
   }, [autoRefresh, loadData]);
 
+  // Debugging log for Step 2
+  useEffect(() => {
+      if (matches.length > 0) {
+        console.log('🔥 ALL MATCHES RAW DATA:', matches);
+        
+        const ohigginsMatch = matches.find(m => 
+          m.homeTeam?.name?.includes('O\'Higgins') || m.awayTeam?.name?.includes('Tolima')
+        );
+        
+        if (ohigginsMatch) {
+          console.log('🔥 PROBLEM MATCH:', {
+            id: ohigginsMatch.id,
+            home: ohigginsMatch.homeTeam.name,
+            away: ohigginsMatch.awayTeam.name,
+            status: ohigginsMatch.status, // Mapped
+            rawStatus: ohigginsMatch.rawStatus, // Raw
+            source: ohigginsMatch.source,
+            fullObject: ohigginsMatch
+          });
+        } else {
+          console.log('🔥 O\'Higgins match not found in current data');
+        }
+      }
+  }, [matches]);
+
+
   const handleAutoRefreshChange = (checked: boolean) => {
     setAutoRefresh(checked);
     localStorage.setItem('autoRefreshEnabled', String(checked));
@@ -268,6 +296,16 @@ export default function Dashboard() {
                 📡 Data Source: {dataSource.toUpperCase()}
                 </Badge>
             )}
+             <Button 
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                    console.log('🔄 DEBUG: Force Refresh triggered');
+                    loadData(true);
+                }}
+                >
+                🚨 Force Refresh
+            </Button>
         </div>
       </div>
       {lastUpdated && (

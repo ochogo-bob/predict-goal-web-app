@@ -58,7 +58,7 @@ const UpcomingMatchCard = ({ match }: { match: Match }) => {
                            <span className="truncate max-w-[150px]">{match.league}</span>
                          </div>
                          <div className="flex items-center gap-2">
-                            {match.source && <Badge variant="outline" className="text-[10px]">{match.source}</Badge>}
+                            {match.source && <Badge variant="outline" className="text-[10px]">{match.source.replace('-',' ')}</Badge>}
                             {match.status === 'live' && 
                                 <Badge variant="destructive" className="animate-pulse">
                                     LIVE {match.elapsed && `${match.elapsed}'`}
@@ -94,17 +94,25 @@ const UpcomingMatchCard = ({ match }: { match: Match }) => {
                         </div>
                     )}
                 </CardContent>
-                <CardFooter className="flex justify-between gap-2">
-                     <Button asChild variant="secondary" className="w-full">
-                        <Link href={`/analysis/${match.id}`}>
-                            <Bot className="mr-2 h-4 w-4" />
-                            Analyze
-                        </Link>
-                    </Button>
-                    <Button className="w-full" onClick={() => setPredictionDialogOpen(true)} disabled={match.status === 'live'}>
-                        <Pencil className="mr-2 h-4 w-4" />
-                        Predict
-                    </Button>
+                <CardFooter className="flex flex-col items-start gap-2">
+                    <div className="flex w-full justify-between gap-2">
+                        <Button asChild variant="secondary" className="w-full">
+                            <Link href={`/analysis/${match.id}`}>
+                                <Bot className="mr-2 h-4 w-4" />
+                                Analyze
+                            </Link>
+                        </Button>
+                        <Button className="w-full" onClick={() => setPredictionDialogOpen(true)} disabled={match.status === 'live'}>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Predict
+                        </Button>
+                    </div>
+                    {/* -- DEBUG BLOCK -- */}
+                    <div className="text-xs border-t pt-2 mt-2 text-muted-foreground w-full font-mono">
+                        <div><span className="font-semibold">Source:</span> {match.source || 'unknown'}</div>
+                        <div><span className="font-semibold">Raw Status:</span> {match.rawStatus || 'N/A'}</div>
+                        <div><span className="font-semibold">Mapped Status:</span> {match.status}</div>
+                    </div>
                 </CardFooter>
             </Card>
             <PredictionDialog match={match} isOpen={isPredictionDialogOpen} onOpenChange={setPredictionDialogOpen} />
@@ -127,7 +135,7 @@ const FinishedMatchCard = ({ match, predictionResult }: MatchCardProps) => {
                         <span className="truncate max-w-[150px]">{match.league}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                        {match.source && <Badge variant="outline" className="text-[10px]">{match.source}</Badge>}
+                        {match.source && <Badge variant="outline" className="text-[10px]">{match.source.replace('-',' ')}</Badge>}
                         <Badge variant="outline">Final</Badge>
                     </div>
                 </div>

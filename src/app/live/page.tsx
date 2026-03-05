@@ -24,7 +24,8 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
         const awayTeam: Team = { name: m.awayTeam, logo: { id: awayLogoData.id, url: awayLogoData.imageUrl, hint: awayLogoData.imageHint } };
 
         let status: 'upcoming' | 'finished' | 'live' = 'upcoming';
-        const lowerCaseStatus = (m.status || '').toLowerCase().trim().replace(/_/g, ' ');
+        const rawStatus = m.status || '';
+        const lowerCaseStatus = rawStatus.toLowerCase().trim().replace(/_/g, ' ');
         const elapsedString = String(m.elapsed || '').toLowerCase().trim();
         
         const finishedKeywords = ['match finished', 'ft', 'full time', 'finished', 'match completed', 'terminé', 'finalizado', 'aet', 'match ended', 'ft-et', 'aet-ft', 'final'];
@@ -45,6 +46,7 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
             awayTeam,
             date: m.date,
             status,
+            rawStatus,
             elapsed: displayElapsed,
             result: (m.homeScore !== undefined && m.awayScore !== undefined) ? { homeScore: m.homeScore, awayScore: m.awayScore } : undefined,
             league: m.league,
