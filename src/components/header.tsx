@@ -21,6 +21,7 @@ export default function Header() {
     { href: '/dashboard', label: 'Dashboard' },
     { href: '/live', label: 'Live Scores' },
     { href: '/predictions', label: 'My Predictions' },
+    { href: '/ai-performance', label: 'AI Performance' },
   ];
 
   return (
