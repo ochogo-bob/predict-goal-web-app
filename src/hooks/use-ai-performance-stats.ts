@@ -1,3 +1,5 @@
+'use client';
+
 import { useState, useEffect } from 'react';
 import { collection, getDocs, type Firestore } from 'firebase/firestore';
 import { footballService } from '@/lib/football-service';
@@ -16,8 +18,10 @@ export interface PerformanceStats {
     totalFinished: number;
     correct: number;
     overallAccuracy: number;
+    homeWinBenchmarkAccuracy: number; 
     byConfidence: {
-        [level: string]: { total: number; correct: number; };
+        // Key is now a bracket, e.g., "70-80%"
+        [bracket: string]: { total: number; correct: number; };
     };
     byLeague: {
         [league: string]: { total: number; correct: number; };
@@ -32,7 +36,8 @@ export function useAiPerformanceStats(db: Firestore | null) {
         totalFinished: 0,
         correct: 0,
         overallAccuracy: 0,
-        byConfidence: { High: {total: 0, correct: 0}, Medium: {total: 0, correct: 0}, Low: {total: 0, correct: 0}},
+        homeWinBenchmarkAccuracy: 0,
+        byConfidence: {},
         byLeague: {},
     });
     const [validatedInsights, setValidatedInsights] = useState<ValidatedInsight[]>([]);
@@ -85,7 +90,8 @@ export function useAiPerformanceStats(db: Firestore | null) {
                 // 4. Calculate aggregate stats
                 let correctCount = 0;
                 let finishedCount = 0;
-                const confidenceStats: PerformanceStats['byConfidence'] = { High: {total: 0, correct: 0}, Medium: {total: 0, correct: 0}, Low: {total: 0, correct: 0}};
+                let homeWinBenchmarkCorrect = 0;
+                const confidenceStats: PerformanceStats['byConfidence'] = {};
                 const leagueStats: PerformanceStats['byLeague'] = {};
 
                 for (const item of validated) {
@@ -94,12 +100,29 @@ export function useAiPerformanceStats(db: Firestore | null) {
                         if (item.isCorrect) {
                             correctCount++;
                         }
-                        // Confidence stats
-                        const level = item.insight.confidenceLevel;
-                        if (!confidenceStats[level]) confidenceStats[level] = { total: 0, correct: 0 };
-                        confidenceStats[level].total++;
+                        
+                        // Home win benchmark
+                        if (item.match.result && item.match.result.homeScore > item.match.result.awayScore) {
+                            homeWinBenchmarkCorrect++;
+                        }
+
+                        // Confidence stats by numerical bracket
+                        let numericalConfidence = 0;
+                        if (item.insight.predictedOutcome === 'Home Win') {
+                            numericalConfidence = item.insight.homeWinProbability;
+                        } else if (item.insight.predictedOutcome === 'Away Win') {
+                            numericalConfidence = item.insight.awayWinProbability;
+                        } else {
+                            numericalConfidence = item.insight.drawProbability;
+                        }
+
+                        const bracket = Math.floor(numericalConfidence / 10);
+                        const bracketKey = `${bracket * 10}-${bracket * 10 + 10}%`;
+
+                        if (!confidenceStats[bracketKey]) confidenceStats[bracketKey] = { total: 0, correct: 0 };
+                        confidenceStats[bracketKey].total++;
                         if (item.isCorrect) {
-                            confidenceStats[level].correct++;
+                            confidenceStats[bracketKey].correct++;
                         }
 
                         // League stats
@@ -117,6 +140,7 @@ export function useAiPerformanceStats(db: Firestore | null) {
                     totalFinished: finishedCount,
                     correct: correctCount,
                     overallAccuracy: finishedCount > 0 ? (correctCount / finishedCount) * 100 : 0,
+                    homeWinBenchmarkAccuracy: finishedCount > 0 ? (homeWinBenchmarkCorrect / finishedCount) * 100 : 0,
                     byConfidence: confidenceStats,
                     byLeague: leagueStats,
                 });

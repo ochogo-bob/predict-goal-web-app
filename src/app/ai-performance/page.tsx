@@ -3,7 +3,7 @@
 import { useFirebase } from "@/firebase/provider";
 import { useAiPerformanceStats, ValidatedInsight } from "@/hooks/use-ai-performance-stats";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, CheckCircle2, XCircle, Percent } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, Home } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -21,11 +21,17 @@ function PerformanceStats() {
         )
     }
 
-    const confidenceData = Object.entries(stats.byConfidence).map(([level, data]) => ({
-        level,
+    const confidenceData = Object.entries(stats.byConfidence).map(([bracket, data]) => ({
+        bracket,
         accuracy: data.total > 0 ? (data.correct / data.total) * 100 : 0,
         count: data.total,
-    })).sort((a, b) => b.accuracy - a.accuracy);
+    })).sort((a, b) => {
+        const aLower = parseInt(a.bracket.split('-')[0]);
+        const bLower = parseInt(b.bracket.split('-')[0]);
+        return aLower - bLower;
+    });
+
+    const highestConfidenceBracket = [...confidenceData].sort((a,b) => b.accuracy - a.accuracy)[0];
 
     const leagueData = Object.entries(stats.byLeague).map(([league, data]) => ({
         league,
@@ -36,7 +42,7 @@ function PerformanceStats() {
 
     return (
         <div className="space-y-8">
-             <div className="grid gap-4 md:grid-cols-3">
+             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <Card>
                     <CardHeader>
                         <CardTitle>Overall Accuracy</CardTitle>
@@ -76,20 +82,30 @@ function PerformanceStats() {
                  <Card>
                     <CardHeader>
                         <CardTitle>Total Insights</CardTitle>
-                        <CardDescription>Number of matches analyzed by the AI</CardDescription>
+                        <CardDescription>Number of matches analyzed</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <p className="text-5xl font-bold">{stats.totalInsights}</p>
                     </CardContent>
                 </Card>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Home Win Baseline</CardTitle>
+                        <CardDescription>Accuracy if "Home Win" was always chosen</CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex items-center gap-4">
+                        <Home className="w-10 h-10 text-muted-foreground" />
+                        <p className="text-4xl font-bold">{stats.homeWinBenchmarkAccuracy.toFixed(1)}%</p>
+                    </CardContent>
+                </Card>
                  <Card>
                     <CardHeader>
                         <CardTitle>Highest Accuracy</CardTitle>
-                        <CardDescription>Best performing prediction type</CardDescription>
+                        <CardDescription>Best performing prediction bracket</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <p className="text-2xl font-bold">{confidenceData[0]?.level || 'N/A'}</p>
-                        <p className="text-muted-foreground">{confidenceData[0]?.accuracy.toFixed(1)}% accuracy over {confidenceData[0]?.count} predictions</p>
+                        <p className="text-2xl font-bold">{highestConfidenceBracket?.bracket || 'N/A'}</p>
+                        <p className="text-muted-foreground">{highestConfidenceBracket?.accuracy.toFixed(1)}% accuracy over {highestConfidenceBracket?.count} predictions</p>
                     </CardContent>
                 </Card>
             </div>
@@ -103,9 +119,9 @@ function PerformanceStats() {
                     <CardContent>
                         <div className="space-y-4">
                             {confidenceData.map(item => (
-                                <div key={item.level}>
+                                <div key={item.bracket}>
                                     <div className="flex justify-between mb-1">
-                                        <span className="text-sm font-medium">{item.level} Confidence</span>
+                                        <span className="text-sm font-medium">Confidence: {item.bracket}</span>
                                         <span className="text-sm text-muted-foreground">{item.accuracy.toFixed(1)}% ({item.count})</span>
                                     </div>
                                     <Progress value={item.accuracy} />
@@ -117,7 +133,7 @@ function PerformanceStats() {
                  <Card>
                     <CardHeader>
                         <CardTitle>Top Leagues by Accuracy</CardTitle>
-                        <CardDescription>Where the AI performs best</CardDescription>
+                        <CardDescription>Where the AI performs best (Top 10)</CardDescription>
                     </CardHeader>
                     <CardContent>
                          <Table>
