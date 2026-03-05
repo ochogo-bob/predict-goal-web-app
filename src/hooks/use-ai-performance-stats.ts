@@ -3,12 +3,14 @@
 import { useState, useEffect } from 'react';
 import { collection, getDocs, type Firestore } from 'firebase/firestore';
 import { footballService } from '@/lib/football-service';
-import type { Match } from '@/lib/types';
+import type { Match as UIMatch, Team } from '@/lib/types';
+import type { Match as ServiceMatch } from '@/lib/football-service';
 import type { GenerateMatchInsightsOutput } from '@/ai/insights-schema';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export interface ValidatedInsight {
     insight: GenerateMatchInsightsOutput;
-    match: Match;
+    match: UIMatch;
     isCorrect: boolean | null;
     matchId: string;
 }
@@ -27,6 +29,43 @@ export interface PerformanceStats {
         [league: string]: { total: number; correct: number; };
     };
 }
+
+
+const transformServiceMatchToUIMatch = (serviceMatch: ServiceMatch): UIMatch => {
+  const fallbackLogo = { id: 'placeholder', imageUrl: 'https://placehold.co/40x40', imageHint: 'logo' };
+
+  const homeLogoData = PlaceHolderImages.find(p => serviceMatch.homeTeam.includes(p.description)) || PlaceHolderImages[0] || fallbackLogo;
+  const awayLogoData = PlaceHolderImages.find(p => serviceMatch.awayTeam.includes(p.description)) || PlaceHolderImages[1] || fallbackLogo;
+
+  const homeTeam: Team = {
+    name: serviceMatch.homeTeam,
+    logo: { id: homeLogoData.id, url: homeLogoData.imageUrl, hint: homeLogoData.imageHint }
+  };
+
+  const awayTeam: Team = {
+    name: serviceMatch.awayTeam,
+    logo: { id: awayLogoData.id, url: awayLogoData.imageUrl, hint: awayLogoData.imageHint }
+  };
+
+  let status: 'upcoming' | 'finished' | 'live' = 'upcoming';
+  if (serviceMatch.status?.toLowerCase().includes('finished')) {
+      status = 'finished';
+  } else if (serviceMatch.status?.toLowerCase().includes('live')) {
+      status = 'live';
+  }
+
+  return {
+    id: serviceMatch.id,
+    source: serviceMatch.source,
+    homeTeam,
+    awayTeam,
+    date: serviceMatch.date,
+    status,
+    result: (serviceMatch.homeScore !== undefined && serviceMatch.awayScore !== undefined) ? { homeScore: serviceMatch.homeScore, awayScore: serviceMatch.awayScore } : undefined,
+    league: serviceMatch.league,
+    leagueId: serviceMatch.leagueId,
+  };
+};
 
 
 export function useAiPerformanceStats(db: Firestore | null) {
@@ -60,8 +99,8 @@ export function useAiPerformanceStats(db: Firestore | null) {
 
                 // 2. Fetch all corresponding matches
                 const matchPromises = allInsights.map(i => footballService.getMatchById(i.matchId));
-                const matches = (await Promise.all(matchPromises)).filter((m): m is Match => m !== null);
-                const matchesMap = new Map<string, Match>(matches.map(m => [m.id, m]));
+                const serviceMatches = (await Promise.all(matchPromises)).filter((m): m is ServiceMatch => m !== null);
+                const matchesMap = new Map<string, UIMatch>(serviceMatches.map(m => [m.id, transformServiceMatchToUIMatch(m)]));
 
                 // 3. Validate and combine data
                 const validated: ValidatedInsight[] = [];
