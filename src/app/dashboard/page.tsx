@@ -1,13 +1,14 @@
 
 "use client";
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { footballService } from '@/lib/football-service';
 import type { Match as ServiceMatch } from '@/lib/football-service';
 import type { Match as UIMatch, Team } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { isToday, isTomorrow, parseISO } from 'date-fns';
+import { cn } from '@/lib/utils';
 
 import MatchCard from '@/components/dashboard/match-card';
 import MatchCardSkeleton from '@/components/dashboard/match-card-skeleton';
@@ -18,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, X } from 'lucide-react';
+import { Search, X, RefreshCw } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
@@ -94,53 +95,54 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
-  useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      setLoadingFilters(true);
-      
-      try {
-        const matchesData = await footballService.getMatches({});
-        const transformedMatches = transformMatchData(matchesData);
-        setMatches(transformedMatches);
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadingFilters(true);
+    
+    try {
+      const matchesData = await footballService.getMatches({});
+      const transformedMatches = transformMatchData(matchesData);
+      setMatches(transformedMatches);
 
-        if (transformedMatches.length > 0) {
-          setDataSource(transformedMatches[0].source);
-        }
-      } catch (error) {
-        console.error("Could not fetch match data", error);
-      } finally {
-        setLoading(false);
+      if (transformedMatches.length > 0) {
+        setDataSource(transformedMatches[0].source);
       }
-
-      try {
-        const countries = ['England', 'Spain', 'Germany', 'Italy', 'France'];
-        const leaguesByCountry: CountryLeagueData[] = [];
-
-        for (const country of countries) {
-          const leagues = await footballService.getLeaguesByCountry(country);
-          if (leagues.length > 0) {
-            leaguesByCountry.push({
-              name: country,
-              flag: leagues[0].flag || null,
-              leagues: leagues.map(l => ({
-                id: l.id,
-                name: l.name,
-                logo: l.logo || '',
-                type: l.type || 'League'
-              })),
-            });
-          }
-        }
-        setFilterData(leaguesByCountry);
-      } catch (error) {
-        console.error("Could not fetch league data", error);
-      } finally {
-        setLoadingFilters(false);
-      }
+    } catch (error) {
+      console.error("Could not fetch match data", error);
+    } finally {
+      setLoading(false);
     }
-    loadData();
+
+    try {
+      const countries = ['England', 'Spain', 'Germany', 'Italy', 'France'];
+      const leaguesByCountry: CountryLeagueData[] = [];
+
+      for (const country of countries) {
+        const leagues = await footballService.getLeaguesByCountry(country);
+        if (leagues.length > 0) {
+          leaguesByCountry.push({
+            name: country,
+            flag: leagues[0].flag || null,
+            leagues: leagues.map(l => ({
+              id: l.id,
+              name: l.name,
+              logo: l.logo || '',
+              type: l.type || 'League'
+            })),
+          });
+        }
+      }
+      setFilterData(leaguesByCountry);
+    } catch (error) {
+      console.error("Could not fetch league data", error);
+    } finally {
+      setLoadingFilters(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
   
   const displayedMatches = useMemo(() => {
     return matches.filter(match => {
@@ -176,7 +178,12 @@ export default function Dashboard() {
   return (
     <div className="container mx-auto p-4">
       <div className="flex justify-between items-center mb-4">
-        <h1 className="text-3xl font-headline font-bold">Matches</h1>
+        <div className="flex items-center gap-2">
+            <h1 className="text-3xl font-headline font-bold">Matches</h1>
+            <Button variant="ghost" size="icon" onClick={loadData} disabled={loading} aria-label="Refresh matches">
+                <RefreshCw className={cn("h-5 w-5", loading && "animate-spin")} />
+            </Button>
+        </div>
         {dataSource && (
             <Badge variant={
                 dataSource === 'espn' ? 'default' : dataSource === 'api-football' ? 'secondary' : 'outline'
@@ -294,5 +301,7 @@ export default function Dashboard() {
     </div>
   );
 }
+
+    
 
     
