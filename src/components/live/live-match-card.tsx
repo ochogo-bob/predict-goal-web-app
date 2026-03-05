@@ -21,15 +21,20 @@ export default function LiveMatchCard({ match, isRecentUpdate }: LiveMatchCardPr
   return (
     <Card className="border-l-4 border-red-500 relative overflow-hidden">
         <style jsx>{`
-            @keyframes flash {
-                0%, 100% { background-color: transparent; }
-                50% { background-color: hsl(var(--primary) / 0.2); }
+            @keyframes flash-score {
+                0%, 100% { 
+                    color: inherit;
+                    transform: scale(1);
+                }
+                50% { 
+                    color: #4ade80; /* Tailwind's green-400 */
+                    transform: scale(1.1);
+                }
             }
             .animate-flash {
-                animation: flash 1s ease-out;
+                animation: flash-score 1.5s ease-out;
             }
         `}</style>
-        <div className={cn('absolute inset-0 transition-colors duration-1000', scoreAnimation)}></div>
         <CardHeader>
             <div className="flex items-center justify-between text-xs text-muted-foreground">
                  <div className="flex items-center gap-2">
@@ -51,7 +56,7 @@ export default function LiveMatchCard({ match, isRecentUpdate }: LiveMatchCardPr
                     <Image src={homeLogo} alt={match.homeTeam.name} width={56} height={56} className="rounded-full bg-secondary object-contain p-1" />
                     <span className="font-semibold font-headline text-base text-center truncate w-full">{match.homeTeam.name}</span>
                 </div>
-                <div className="text-4xl font-bold font-headline w-1/3">
+                <div className={cn("text-4xl font-bold font-headline w-1/3", scoreAnimation)}>
                     {match.result ? `${match.result.homeScore} - ${match.result.awayScore}` : 'vs'}
                 </div>
                 <div className="flex flex-col items-center gap-2 w-1/3">
