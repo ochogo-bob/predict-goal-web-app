@@ -23,6 +23,7 @@ export interface Match {
   awayTeam: Team;
   date: string; // ISO 8601 format
   status: 'upcoming' | 'finished' | 'live';
+  elapsed?: number;
   result?: {
     homeScore: number;
     awayScore: number;

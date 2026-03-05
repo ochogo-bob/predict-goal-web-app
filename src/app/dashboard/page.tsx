@@ -46,9 +46,11 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
 
         let status: 'upcoming' | 'finished' | 'live' = 'upcoming';
         const lowerCaseStatus = m.status?.toLowerCase();
+        // More robust live status checking
+        const liveKeywords = ['live', 'in play', '1h', '2h', 'ht', 'et', 'bt', 'p', 'susp', 'int'];
         if (lowerCaseStatus === 'finished' || lowerCaseStatus === 'match finished' || lowerCaseStatus === 'ft') {
             status = 'finished';
-        } else if (lowerCaseStatus?.includes('live') || lowerCaseStatus === 'in play') {
+        } else if (liveKeywords.some(keyword => lowerCaseStatus?.includes(keyword))) {
             status = 'live';
         }
         
@@ -59,6 +61,7 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
             awayTeam,
             date: m.date,
             status,
+            elapsed: m.elapsed,
             result: (m.homeScore !== undefined && m.awayScore !== undefined) ? { homeScore: m.homeScore, awayScore: m.awayScore } : undefined,
             league: m.league,
             leagueId: m.leagueId,
@@ -68,12 +71,17 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
 
 const groupMatchesByDate = (matches: UIMatch[]) => {
   const groups: { [key: string]: UIMatch[] } = {
+    Live: [],
     Today: [],
     Tomorrow: [],
     Later: [],
   };
 
   matches.forEach(match => {
+    if (match.status === 'live') {
+      groups.Live.push(match);
+      return;
+    }
     const matchDate = parseISO(match.date);
     if (isToday(matchDate)) {
       groups.Today.push(match);
@@ -99,11 +107,15 @@ export default function Dashboard() {
 
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
+  
+  const GENERAL_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
+  const LIVE_REFRESH_INTERVAL = 30 * 1000; // 30 seconds
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setLoadingFilters(true);
+  const loadData = useCallback(async (isInitialLoad = false) => {
+    if(isInitialLoad) {
+        setLoading(true);
+        setLoadingFilters(true);
+    }
     
     try {
       const matchesData = await footballService.getMatches({});
@@ -116,36 +128,65 @@ export default function Dashboard() {
     } catch (error) {
       console.error("Could not fetch match data", error);
     } finally {
-      setLoading(false);
+      if(isInitialLoad) setLoading(false);
       setLastUpdated(new Date());
     }
 
-    try {
-      const countries = ['England', 'Spain', 'Germany', 'Italy', 'France'];
-      const leaguesByCountry: CountryLeagueData[] = [];
+    if(isInitialLoad) {
+        try {
+        const countries = ['England', 'Spain', 'Germany', 'Italy', 'France'];
+        const leaguesByCountry: CountryLeagueData[] = [];
 
-      for (const country of countries) {
-        const leagues = await footballService.getLeaguesByCountry(country);
-        if (leagues.length > 0) {
-          leaguesByCountry.push({
-            name: country,
-            flag: leagues[0].flag || null,
-            leagues: leagues.map(l => ({
-              id: l.id,
-              name: l.name,
-              logo: l.logo || '',
-              type: l.type || 'League'
-            })),
-          });
+        for (const country of countries) {
+            const leagues = await footballService.getLeaguesByCountry(country);
+            if (leagues.length > 0) {
+            leaguesByCountry.push({
+                name: country,
+                flag: leagues[0].flag || null,
+                leagues: leagues.map(l => ({
+                id: l.id,
+                name: l.name,
+                logo: l.logo || '',
+                type: l.type || 'League'
+                })),
+            });
+            }
         }
-      }
-      setFilterData(leaguesByCountry);
-    } catch (error) {
-      console.error("Could not fetch league data", error);
-    } finally {
-      setLoadingFilters(false);
+        setFilterData(leaguesByCountry);
+        } catch (error) {
+        console.error("Could not fetch league data", error);
+        } finally {
+        setLoadingFilters(false);
+        }
     }
   }, []);
+
+  // Live polling effect
+  useEffect(() => {
+    const fetchLiveScores = async () => {
+        const liveMatchesData = await footballService.getLiveMatches();
+        if (liveMatchesData.length > 0) {
+            const transformedLiveMatches = transformMatchData(liveMatchesData);
+            setMatches(prevMatches => {
+                const updatedMatches = [...prevMatches];
+                transformedLiveMatches.forEach(liveMatch => {
+                    const existingMatchIndex = updatedMatches.findIndex(m => m.id === liveMatch.id);
+                    if (existingMatchIndex !== -1) {
+                        updatedMatches[existingMatchIndex] = liveMatch;
+                    } else {
+                        updatedMatches.unshift(liveMatch);
+                    }
+                });
+                return updatedMatches;
+            });
+             setLastUpdated(new Date());
+        }
+    };
+    
+    const liveIntervalId = setInterval(fetchLiveScores, LIVE_REFRESH_INTERVAL);
+    return () => clearInterval(liveIntervalId);
+  }, []);
+
 
   // Load saved preference and initial data
   useEffect(() => {
@@ -153,14 +194,14 @@ export default function Dashboard() {
     if (savedPreference) {
         setAutoRefresh(savedPreference === 'true');
     }
-    loadData();
+    loadData(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadData]);
 
-  // Setup interval for auto-refresh
+  // Setup interval for general auto-refresh
   useEffect(() => {
     if (autoRefresh) {
-        const intervalId = setInterval(loadData, REFRESH_INTERVAL);
+        const intervalId = setInterval(() => loadData(false), GENERAL_REFRESH_INTERVAL);
         return () => clearInterval(intervalId);
     }
   }, [autoRefresh, loadData]);
@@ -206,7 +247,7 @@ export default function Dashboard() {
       <div className="flex justify-between items-center mb-2">
         <div className="flex items-center gap-2">
             <h1 className="text-3xl font-headline font-bold">Matches</h1>
-            <Button variant="ghost" size="icon" onClick={loadData} disabled={loading} aria-label="Refresh matches">
+            <Button variant="ghost" size="icon" onClick={() => loadData(true)} disabled={loading} aria-label="Refresh matches">
                 <RefreshCw className={cn("h-5 w-5", loading && "animate-spin")} />
             </Button>
         </div>
@@ -301,7 +342,10 @@ export default function Dashboard() {
                   {Object.entries(groupedUpcomingMatches).map(([groupTitle, groupMatches]) => (
                     groupMatches.length > 0 && (
                       <div key={groupTitle}>
-                        <h2 className="text-xl font-headline font-semibold mb-4">{groupTitle}</h2>
+                        <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2">
+                          {groupTitle === 'Live' && <span className="relative flex h-3 w-3"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span></span>}
+                          {groupTitle}
+                        </h2>
                         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                           {groupMatches.map(match => <MatchCard key={match.id} match={match} />)}
                         </div>
@@ -339,9 +383,3 @@ export default function Dashboard() {
     </div>
   );
 }
-
-    
-
-    
-
-    

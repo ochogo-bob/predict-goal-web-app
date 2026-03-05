@@ -9,6 +9,7 @@ export interface Match {
   date: string;
   time: string;
   status: string;
+  elapsed?: number;
   league: string;
   leagueId?: string;
   competition?: string;
@@ -97,8 +98,11 @@ class FootballService {
       leagues = ['39', '140', '78', '135', '61'],
     } = options;
 
-    const dateFrom = '2026-03-01';
-    const dateTo = '2026-03-08';
+    const today = new Date();
+    const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const dateFrom = today.toISOString().split('T')[0];
+    const dateTo = nextWeek.toISOString().split('T')[0];
+
 
     try {
       const fdMatches = await this.getFootballDataMatches(dateFrom, dateTo);
@@ -132,6 +136,32 @@ class FootballService {
 
     console.warn('All API sources failed to return matches.');
     return [];
+  }
+
+  async getLiveMatches(): Promise<Match[]> {
+    try {
+      const data = await this.fetchFromAPI('fixtures?live=all', 'api-football');
+      if (data && data.results > 0) {
+        return data.response.map((f: any) => ({
+            id: f.fixture.id.toString(),
+            homeTeam: f.teams.home.name,
+            awayTeam: f.teams.away.name,
+            homeScore: f.goals.home,
+            awayScore: f.goals.away,
+            date: f.fixture.date,
+            time: new Date(f.fixture.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            status: f.fixture.status.long,
+            elapsed: f.fixture.status.elapsed,
+            league: f.league.name,
+            leagueId: f.league.id.toString(),
+            source: 'api-football'
+        }));
+      }
+      return [];
+    } catch (error) {
+      console.error('Error fetching live matches:', error);
+      return [];
+    }
   }
 
   public async getMatchById(matchId: string): Promise<Match | null> {
@@ -171,6 +201,7 @@ class FootballService {
           date: f.fixture.date,
           time: new Date(f.fixture.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           status: f.fixture.status.long,
+          elapsed: f.fixture.status.elapsed,
           league: f.league.name,
           leagueId: f.league.id.toString(),
           source: 'api-football'
@@ -248,6 +279,7 @@ class FootballService {
             date: f.fixture.date,
             time: new Date(f.fixture.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             status: f.fixture.status.long,
+            elapsed: f.fixture.status.elapsed,
             league: f.league.name,
             leagueId: f.league.id.toString(),
             source: 'api-football'
