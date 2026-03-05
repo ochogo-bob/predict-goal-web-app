@@ -11,6 +11,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    match /team_badges/{teamName} {
+      // Any signed-in user can read or write to the badge cache.
+      // This is low-risk data.
+      allow read, write: if isSignedIn();
+    }
+
     match /users/{userId} {
       // Users can read their own profile.
       allow read: if isOwner(userId);

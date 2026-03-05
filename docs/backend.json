@@ -100,6 +100,24 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "matchId", "content", "createdAt", "updatedAt"]
+    },
+    "TeamBadge": {
+      "title": "Team Badge Cache",
+      "description": "Caches team badge URLs from TheSportsDB.",
+      "type": "object",
+      "properties": {
+        "teamName": {
+          "type": "string"
+        },
+        "badgeUrl": {
+          "type": ["string", "null"]
+        },
+        "cachedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["teamName", "badgeUrl", "cachedAt"]
     }
   },
   "auth": {
@@ -132,6 +150,12 @@
         "$ref": "#/entities/MatchInsight"
       },
       "description": "Stores cached AI-generated insights for matches."
+    },
+    "/team_badges/{teamName}": {
+      "schema": {
+        "$ref": "#/entities/TeamBadge"
+      },
+      "description": "Stores cached team badge URLs from TheSportsDB to reduce API calls."
     }
   }
 }

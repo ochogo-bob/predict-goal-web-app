@@ -26,6 +26,12 @@ const nextConfig = {
         hostname: 'media.api-sports.io',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.thesportsdb.com',
+        port: '',
+        pathname: '/images/media/team/badge/**',
       }
     ],
   },
