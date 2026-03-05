@@ -9,7 +9,7 @@ export interface Match {
   date: string;
   time: string;
   status: string;
-  elapsed?: number;
+  elapsed?: number | string;
   league: string;
   leagueId?: string;
   competition?: string;
@@ -146,14 +146,6 @@ class FootballService {
       
       if (data && data.events) {
         return data.events.map((e: any) => {
-            let status = e.strStatus;
-            let elapsed = parseInt(e.strProgress, 10);
-            if (!isNaN(elapsed)) {
-                status = "In Play";
-            } else if (status === 'Not Started') {
-                status = 'Upcoming';
-            }
-            
             return {
                 id: e.idEvent,
                 homeTeam: e.strHomeTeam,
@@ -162,8 +154,8 @@ class FootballService {
                 awayScore: parseInt(e.intAwayScore, 10),
                 date: `${e.dateEvent}T${e.strTime}`,
                 time: e.strTime,
-                status: status,
-                elapsed: elapsed,
+                status: e.strStatus,
+                elapsed: e.strProgress,
                 league: e.strLeague,
                 leagueId: e.idLeague,
                 source: 'thesportsdb'
