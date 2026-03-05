@@ -13,7 +13,7 @@ export interface Match {
   league: string;
   leagueId?: string;
   competition?: string;
-  source: 'espn' | 'football-data' | 'api-football';
+  source: 'espn' | 'football-data' | 'api-football' | 'thesportsdb';
 }
 
 export interface League {
@@ -27,11 +27,12 @@ export interface League {
 }
 
 class FootballService {
-  private async fetchFromAPI(endpoint: string, api: 'espn' | 'football-data' | 'api-football') {
+  private async fetchFromAPI(endpoint: string, api: 'espn' | 'football-data' | 'api-football' | 'thesportsdb') {
     const baseUrl = {
       'espn': '/api/espn',
       'football-data': '/api/football-data',
-      'api-football': '/api/api-football'
+      'api-football': '/api/api-football',
+      'thesportsdb': '/api/thesportsdb'
     }[api];
     
     console.log(`Fetching from ${api}: ${baseUrl}/${endpoint}`);
@@ -140,26 +141,38 @@ class FootballService {
 
   async getLiveMatches(): Promise<Match[]> {
     try {
-      const data = await this.fetchFromAPI('fixtures?live=all', 'api-football');
-      if (data && data.results > 0) {
-        return data.response.map((f: any) => ({
-            id: f.fixture.id.toString(),
-            homeTeam: f.teams.home.name,
-            awayTeam: f.teams.away.name,
-            homeScore: f.goals.home,
-            awayScore: f.goals.away,
-            date: f.fixture.date,
-            time: new Date(f.fixture.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            status: f.fixture.status.long,
-            elapsed: f.fixture.status.elapsed,
-            league: f.league.name,
-            leagueId: f.league.id.toString(),
-            source: 'api-football'
-        }));
+      // Using TheSportsDB v2 for live scores
+      const data = await this.fetchFromAPI('v2/json/livescore.php?s=Soccer', 'thesportsdb');
+      
+      if (data && data.events) {
+        return data.events.map((e: any) => {
+            let status = e.strStatus;
+            let elapsed = parseInt(e.strProgress, 10);
+            if (!isNaN(elapsed)) {
+                status = "In Play";
+            } else if (status === 'Not Started') {
+                status = 'Upcoming';
+            }
+            
+            return {
+                id: e.idEvent,
+                homeTeam: e.strHomeTeam,
+                awayTeam: e.strAwayTeam,
+                homeScore: parseInt(e.intHomeScore, 10),
+                awayScore: parseInt(e.intAwayScore, 10),
+                date: `${e.dateEvent}T${e.strTime}`,
+                time: e.strTime,
+                status: status,
+                elapsed: elapsed,
+                league: e.strLeague,
+                leagueId: e.idLeague,
+                source: 'thesportsdb'
+            }
+        });
       }
       return [];
     } catch (error) {
-      console.error('Error fetching live matches:', error);
+      console.error('Error fetching live matches from TheSportsDB:', error);
       return [];
     }
   }

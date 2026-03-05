@@ -1,7 +1,8 @@
 // src/app/api/thesportsdb/[...path]/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 
-const API_KEY = '123';
+const V1_API_KEY = '123';
+const V2_API_KEY = process.env.THESPORTSDB_V2_KEY || '123'; 
 
 export async function GET(
   request: NextRequest,
@@ -9,10 +10,22 @@ export async function GET(
 ) {
   const path = params.path.join('/');
   const searchParams = request.nextUrl.searchParams.toString();
-  const url = `https://www.thesportsdb.com/api/v1/json/${API_KEY}/${path}?${searchParams}`;
+
+  let url: string;
+  let options: RequestInit = {};
+
+  // Check if it's a v2 API request
+  if (path.startsWith('v2/')) {
+    const v2Path = path.replace('v2/json/', '');
+    url = `https://www.thesportsdb.com/api/v2/json/${V2_API_KEY}/${v2Path}?${searchParams}`;
+    options.headers = { 'X-API-KEY': V2_API_KEY };
+  } else {
+    // Fallback to v1
+    url = `https://www.thesportsdb.com/api/v1/json/${V1_API_KEY}/${path}?${searchParams}`;
+  }
   
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, options);
     if (!response.ok) {
         const errorText = await response.text();
         console.error(`TheSportsDB API Error: Status ${response.status}`, errorText);
