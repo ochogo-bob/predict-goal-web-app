@@ -19,6 +19,7 @@ export default function Header() {
 
   const navLinks = [
     { href: '/dashboard', label: 'Dashboard' },
+    { href: '/live', label: 'Live Scores' },
     { href: '/predictions', label: 'My Predictions' },
   ];
 

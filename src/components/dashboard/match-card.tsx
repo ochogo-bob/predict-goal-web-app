@@ -18,7 +18,7 @@ import { getTeamBadge } from '@/lib/thesportsdb';
 
 // A small hook to manage fetching and displaying the correct team logo.
 // It prioritizes a fetched badge URL but falls back to the initial placeholder.
-const useTeamLogo = (team: Team) => {
+export const useTeamLogo = (team: Team) => {
     const [logoUrl, setLogoUrl] = useState(team.logo.url);
     const { db } = useFirebase();
 
