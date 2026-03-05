@@ -57,11 +57,14 @@ const UpcomingMatchCard = ({ match }: { match: Match }) => {
                            <Trophy className="w-3 h-3" />
                            <span className="truncate max-w-[150px]">{match.league}</span>
                          </div>
-                         {match.status === 'live' && 
-                            <Badge variant="destructive" className="animate-pulse">
-                                LIVE {match.elapsed && `${match.elapsed}'`}
-                            </Badge>
-                         }
+                         <div className="flex items-center gap-2">
+                            {match.source && <Badge variant="outline" className="text-[10px]">{match.source}</Badge>}
+                            {match.status === 'live' && 
+                                <Badge variant="destructive" className="animate-pulse">
+                                    LIVE {match.elapsed && `${match.elapsed}'`}
+                                </Badge>
+                            }
+                         </div>
                     </div>
                 </CardHeader>
                 <CardContent className="flex-grow space-y-4 text-center">
@@ -123,7 +126,10 @@ const FinishedMatchCard = ({ match, predictionResult }: MatchCardProps) => {
                         <Trophy className="w-3 h-3" />
                         <span className="truncate max-w-[150px]">{match.league}</span>
                     </div>
-                    <Badge variant="outline">Final</Badge>
+                    <div className="flex items-center gap-2">
+                        {match.source && <Badge variant="outline" className="text-[10px]">{match.source}</Badge>}
+                        <Badge variant="outline">Final</Badge>
+                    </div>
                 </div>
             </CardHeader>
             <CardContent className="flex-grow space-y-4 text-center">
