@@ -29,10 +29,19 @@ const transformMatchData = (serviceMatches: ServiceMatch[]): UIMatch[] => {
         const lowerCaseStatus = rawStatus.toLowerCase().trim().replace(/_/g, ' ');
         const elapsedString = String(m.elapsed || '').toLowerCase().trim();
         
-        // Specific rule for football-data.org: if score exists, it's finished.
-        if (m.source === 'football-data' && m.homeScore !== undefined && m.awayScore !== undefined) {
-            status = 'finished';
-        } else {
+        if (m.source === 'football-data') {
+            const fdStatus = (rawStatus || '').toUpperCase();
+            // A score of `null` is provided for upcoming matches. A non-null score means it's finished.
+            const hasFullTimeScore = m.homeScore !== undefined && m.homeScore !== null;
+            
+            if (fdStatus === 'FINISHED' || hasFullTimeScore) {
+                status = 'finished';
+            } else if (['IN_PLAY', 'LIVE', 'PAUSED'].includes(fdStatus)) {
+                status = 'live';
+            } else { // TIMED, SCHEDULED, POSTPONED etc.
+                status = 'upcoming';
+            }
+        } else { // Logic for other APIs like TheSportsDB, ESPN
             const finishedKeywords = ['match finished', 'ft', 'full time', 'finished', 'match completed', 'terminé', 'finalizado', 'aet', 'match ended', 'ft-et', 'aet-ft', 'final'];
             const liveKeywords = ['live', 'in play', '1h', '2h', 'ht', 'et', 'bt', 'p', 'susp', 'int', '1st half', '2nd half', 'first half', 'second half', 'in progress', 'playing', 'half time'];
 
@@ -160,3 +169,5 @@ export default function LiveScoresPage() {
         </div>
     );
 }
+
+    
