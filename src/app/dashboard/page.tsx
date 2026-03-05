@@ -7,7 +7,7 @@ import { footballService } from '@/lib/football-service';
 import type { Match as ServiceMatch } from '@/lib/football-service';
 import type { Match as UIMatch, Team } from '@/lib/types';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { isToday, isTomorrow, parseISO } from 'date-fns';
+import { isToday, isTomorrow, parseISO, formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
 
 import MatchCard from '@/components/dashboard/match-card';
@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button';
 import { Search, X, RefreshCw } from 'lucide-react';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 
 // Transformation function to bridge the data gap between the service and UI components
@@ -95,6 +97,10 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
+  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setLoadingFilters(true);
@@ -111,6 +117,7 @@ export default function Dashboard() {
       console.error("Could not fetch match data", error);
     } finally {
       setLoading(false);
+      setLastUpdated(new Date());
     }
 
     try {
@@ -140,9 +147,28 @@ export default function Dashboard() {
     }
   }, []);
 
+  // Load saved preference and initial data
   useEffect(() => {
+    const savedPreference = localStorage.getItem('autoRefreshEnabled');
+    if (savedPreference) {
+        setAutoRefresh(savedPreference === 'true');
+    }
     loadData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadData]);
+
+  // Setup interval for auto-refresh
+  useEffect(() => {
+    if (autoRefresh) {
+        const intervalId = setInterval(loadData, REFRESH_INTERVAL);
+        return () => clearInterval(intervalId);
+    }
+  }, [autoRefresh, loadData]);
+
+  const handleAutoRefreshChange = (checked: boolean) => {
+    setAutoRefresh(checked);
+    localStorage.setItem('autoRefreshEnabled', String(checked));
+  };
   
   const displayedMatches = useMemo(() => {
     return matches.filter(match => {
@@ -177,21 +203,33 @@ export default function Dashboard() {
 
   return (
     <div className="container mx-auto p-4">
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex justify-between items-center mb-2">
         <div className="flex items-center gap-2">
             <h1 className="text-3xl font-headline font-bold">Matches</h1>
             <Button variant="ghost" size="icon" onClick={loadData} disabled={loading} aria-label="Refresh matches">
                 <RefreshCw className={cn("h-5 w-5", loading && "animate-spin")} />
             </Button>
         </div>
-        {dataSource && (
-            <Badge variant={
-                dataSource === 'espn' ? 'default' : dataSource === 'api-football' ? 'secondary' : 'outline'
-            }>
-            📡 Data Source: {dataSource.toUpperCase()}
-            </Badge>
-        )}
+        <div className="flex items-center gap-4">
+            <div className="flex items-center space-x-2">
+                <Switch id="auto-refresh" checked={autoRefresh} onCheckedChange={handleAutoRefreshChange} />
+                <Label htmlFor="auto-refresh" className="text-sm text-muted-foreground">Auto-Refresh</Label>
+            </div>
+            {dataSource && (
+                <Badge variant={
+                    dataSource === 'espn' ? 'default' : dataSource === 'api-football' ? 'secondary' : 'outline'
+                }>
+                📡 Data Source: {dataSource.toUpperCase()}
+                </Badge>
+            )}
+        </div>
       </div>
+      {lastUpdated && (
+        <div className="text-xs text-muted-foreground mb-4">
+            Last updated: {formatDistanceToNow(lastUpdated, { addSuffix: true })}
+        </div>
+      )}
+
 
       <div className="grid lg:grid-cols-[300px_1fr] gap-8 items-start">
         <aside className="hidden lg:block sticky top-20">
@@ -301,6 +339,8 @@ export default function Dashboard() {
     </div>
   );
 }
+
+    
 
     
 
